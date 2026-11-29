@@ -113,38 +113,57 @@ export function createSeedState(): DatabaseState {
         notes: 'Prenotazione diretta dal sito con pagamento carta Stripe',
         createdAt: '2026-11-12T17:05:00.000Z',
       },
-      {
-        id: 'MS-2026-104',
-        suiteId: 'promenade-terrazza',
-        channel: 'booking',
-        checkIn: '2026-11-20',
-        checkOut: '2026-11-24',
-        guestName: 'Sophie Laurent',
-        guestsCount: 3,
-        totalAmountEur: 0,
-        paymentStatus: 'external',
-        externalUid: 'booking-992011221@booking.com',
-        notes: 'Importata dal feed .ics Booking.com',
-        createdAt: '2026-11-09T11:20:00.000Z',
-      },
-      {
-        id: 'MS-2026-105',
-        suiteId: 'promenade-terrazza',
-        channel: 'direct',
-        checkIn: '2026-12-11',
-        checkOut: '2026-12-14',
-        guestName: 'Marco Bellini',
-        guestEmail: 'm.bellini@example.it',
-        guestsCount: 2,
-        totalAmountEur: 1022,
-        paymentStatus: 'paid',
-        stripeSessionId: 'cs_test_modo_stays_demo_105',
-        notes: 'Prenotazione diretta dal sito',
-        createdAt: '2026-11-13T08:40:00.000Z',
-      },
     ],
     waitlist: [],
   };
+}
+
+export function reconcileCatalogState(state: DatabaseState): boolean {
+  const allowedLocationIds = new Set(DESTINAZIONI_INIZIALI.map((l) => l.id));
+  const allowedSuiteIds = new Set(ALLOGGI_INIZIALI.map((s) => s.id));
+  let mutated = false;
+
+  const nextLocations = state.locations.filter((l) => allowedLocationIds.has(l.id));
+  if (nextLocations.length !== state.locations.length) {
+    state.locations = nextLocations;
+    mutated = true;
+  }
+  for (const seedLoc of DESTINAZIONI_INIZIALI) {
+    if (!state.locations.some((l) => l.id === seedLoc.id)) {
+      state.locations.push(structuredClone(seedLoc));
+      mutated = true;
+    }
+  }
+
+  const nextSuites = state.suites.filter((s) => allowedSuiteIds.has(s.id));
+  if (nextSuites.length !== state.suites.length) {
+    state.suites = nextSuites;
+    mutated = true;
+  }
+  for (const seedSuite of ALLOGGI_INIZIALI) {
+    if (!state.suites.some((s) => s.id === seedSuite.id)) {
+      state.suites.push(structuredClone(seedSuite));
+      mutated = true;
+    }
+  }
+
+  const nextBookings = state.bookings.filter((b) => allowedSuiteIds.has(b.suiteId));
+  if (nextBookings.length !== state.bookings.length) {
+    state.bookings = nextBookings;
+    mutated = true;
+  }
+
+  if (Array.isArray(state.waitlist)) {
+    const nextWaitlist = state.waitlist.filter((w) =>
+      allowedLocationIds.has(w.locationId)
+    );
+    if (nextWaitlist.length !== state.waitlist.length) {
+      state.waitlist = nextWaitlist;
+      mutated = true;
+    }
+  }
+
+  return mutated;
 }
 
 export function findSuiteInState(

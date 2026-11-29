@@ -10,6 +10,7 @@ import {
   generateSuiteIcsFeed,
   hasDateOverlap,
   parseIcsFeed,
+  reconcileCatalogState,
   replaceChannelBookingsInState,
   syncSuiteIcsIfNeeded,
   type DatabaseState,
@@ -79,6 +80,9 @@ async function loadState(env: CloudflareEnv): Promise<DatabaseState> {
       if (raw) {
         const parsed = JSON.parse(raw) as DatabaseState;
         if (parsed && Array.isArray(parsed.suites) && Array.isArray(parsed.locations)) {
+          if (reconcileCatalogState(parsed)) {
+            await kv.put(KV_STATE_KEY, JSON.stringify(parsed));
+          }
           return parsed;
         }
       }

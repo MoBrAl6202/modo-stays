@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
-import { Download, Link2, MapPin, QrCode, Wifi } from 'lucide-react';
+import { Download, Globe, Link2, MapPin, QrCode, Wifi } from 'lucide-react';
 import { BRAND_INFO } from '../CONTENUTI_ALLOGGI';
 import type { Suite } from '../types';
 
-type QrPreset = 'wifi' | 'suite' | 'custom';
+type QrPreset = 'site' | 'wifi' | 'custom';
 
 interface QrStanzaGeneratorProps {
   suites: Suite[];
@@ -50,49 +50,53 @@ export function QrStanzaGenerator({
   baseUrl,
   mapEmbedUrl,
 }: QrStanzaGeneratorProps) {
+  const mainSiteUrl = useMemo(() => {
+    const cleanBase = (baseUrl || '').replace(/\/+$/, '');
+    return cleanBase ? `${cleanBase}/` : 'https://modo-stays.pages.dev/';
+  }, [baseUrl]);
+
   const [selectedSuiteId, setSelectedSuiteId] = useState<string>(
     () => suites[0]?.id || 'carlone-lumiere'
   );
-  const [preset, setPreset] = useState<QrPreset>('wifi');
+  const [preset, setPreset] = useState<QrPreset>('site');
 
   const [wifiSsid, setWifiSsid] = useState('ModoStays_Guest');
   const [wifiPassword, setWifiPassword] = useState('');
   const [wifiSecurity, setWifiSecurity] = useState<'WPA' | 'WEP' | 'nopass'>('WPA');
 
+  const [siteUrlInput, setSiteUrlInput] = useState<string>(mainSiteUrl);
   const [customUrl, setCustomUrl] = useState('');
-  const [cardTitle, setCardTitle] = useState('Connettiti al Wi-Fi');
+  const [cardTitle, setCardTitle] = useState('Prenota il Tuo Prossimo Soggiorno');
   const [cardNote, setCardNote] = useState(
-    'Inquadra il codice QR con la fotocamera dello smartphone per collegarti subito alla rete dell’appartamento.'
+    'Inquadra il codice QR per aprire il sito ufficiale Modo Stays e prenotare in qualsiasi nostra destinazione.'
   );
 
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrError, setQrError] = useState<string>('');
   const [downloadingCard, setDownloadingCard] = useState(false);
 
+  useEffect(() => {
+    setSiteUrlInput(mainSiteUrl);
+  }, [mainSiteUrl]);
+
   const activeSuite = useMemo(
     () => suites.find((s) => s.id === selectedSuiteId) || suites[0],
     [suites, selectedSuiteId]
   );
 
-  const suiteDirectUrl = useMemo(() => {
-    const cleanBase = (baseUrl || '').replace(/\/+$/, '');
-    const id = activeSuite?.id || 'carlone-lumiere';
-    return `${cleanBase}/?suite=${encodeURIComponent(id)}`;
-  }, [baseUrl, activeSuite]);
-
   const handleSelectPreset = (next: QrPreset) => {
     setPreset(next);
-    if (next === 'wifi') {
+    if (next === 'site') {
+      setCardTitle('Prenota il Tuo Prossimo Soggiorno');
+      setCardNote(
+        'Inquadra il codice QR per aprire il sito ufficiale Modo Stays e prenotare in qualsiasi nostra destinazione.'
+      );
+      setSiteUrlInput(mainSiteUrl);
+    } else if (next === 'wifi') {
       setCardTitle('Connettiti al Wi-Fi');
       setCardNote(
         'Inquadra il codice QR con la fotocamera dello smartphone per collegarti subito alla rete dell’appartamento.'
       );
-    } else if (next === 'suite') {
-      setCardTitle('Prenota il Tuo Prossimo Soggiorno');
-      setCardNote(
-        'Inquadra per accedere alla scheda della suite, alle regole della casa e prenotare direttamente al miglior prezzo.'
-      );
-      setCustomUrl(suiteDirectUrl);
     } else {
       setCardTitle('Consigli & Mappa del Quartiere');
       setCardNote(
@@ -105,17 +109,17 @@ export function QrStanzaGenerator({
   };
 
   const qrPayload = useMemo(() => {
+    if (preset === 'site') {
+      return (siteUrlInput || mainSiteUrl).trim();
+    }
     if (preset === 'wifi') {
       const ssid = escapeWifiField(wifiSsid.trim() || 'ModoStays');
       const pass =
         wifiSecurity === 'nopass' ? '' : escapeWifiField(wifiPassword);
       return `WIFI:T:${wifiSecurity};S:${ssid};P:${pass};;`;
     }
-    if (preset === 'suite') {
-      return (customUrl || suiteDirectUrl).trim();
-    }
     return customUrl.trim();
-  }, [preset, wifiSsid, wifiPassword, wifiSecurity, customUrl, suiteDirectUrl]);
+  }, [preset, siteUrlInput, mainSiteUrl, wifiSsid, wifiPassword, wifiSecurity, customUrl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,7 +165,7 @@ export function QrStanzaGenerator({
     });
     const link = document.createElement('a');
     link.href = pngUrl;
-    link.download = `modo-stays-qr-${preset}-${activeSuite?.slug || 'suite'}.png`;
+    link.download = `modo-stays-qr-${preset}-${activeSuite?.slug || 'sito'}.png`;
     link.click();
   };
 
@@ -208,7 +212,7 @@ export function QrStanzaGenerator({
 
       ctx.fillStyle = '#666158';
       ctx.font = '500 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.fillText(activeSuite?.name || 'Suite Modo Stays', width / 2, 214);
+      ctx.fillText(activeSuite?.name || 'Modo Stays', width / 2, 214);
 
       // Linea divisoria
       ctx.strokeStyle = '#E6E2DA';
@@ -257,7 +261,7 @@ export function QrStanzaGenerator({
         textY += 42;
       }
 
-      // Credenziali in chiaro per Wi-Fi o URL breve per link
+      // Credenziali in chiaro per Wi-Fi o URL sito principale
       if (preset === 'wifi') {
         textY += 28;
         ctx.fillStyle = '#2C3E35';
@@ -283,7 +287,7 @@ export function QrStanzaGenerator({
 
       const link = document.createElement('a');
       link.href = canvas.toDataURL('image/png');
-      link.download = `modo-stays-cartoncino-${preset}-${activeSuite?.slug || 'suite'}.png`;
+      link.download = `modo-stays-cartoncino-${preset}-${activeSuite?.slug || 'sito'}.png`;
       link.click();
     } finally {
       setDownloadingCard(false);
@@ -297,7 +301,7 @@ export function QrStanzaGenerator({
           Generatore QR Code da Lasciare in Stanza
         </h2>
         <p className="text-sm text-[#4B4740] mt-2 leading-relaxed max-w-4xl">
-          Crea in un attimo i codici QR da stampare su un cartoncino o incorniciare in appartamento: puoi generare il QR per collegare subito gli ospiti al <strong>Wi-Fi</strong>, il QR per farli <strong>prenotare direttamente sul sito</strong> al prossimo viaggio (zero commissioni!), oppure il QR della tua <strong>Google My Maps</strong> con ristoranti e consigli.
+          Crea in un attimo i codici QR da stampare su un cartoncino o incorniciare in appartamento: il QR principale porta direttamente alla <strong>pagina iniziale del sito Modo Stays</strong> così l’ospite può esplorare e prenotare in qualsiasi destinazione, oppure puoi creare il QR per il <strong>Wi-Fi</strong> e per la tua <strong>Google My Maps</strong>.
         </p>
       </div>
 
@@ -306,18 +310,11 @@ export function QrStanzaGenerator({
         <div className="lg:col-span-7 border border-[#E6E2DA] bg-[#FFFFFF] p-6 space-y-6">
           <div>
             <label className="block text-xs font-medium text-[#4B4740] mb-1.5">
-              Appartamento / Suite
+              Intestazione Appartamento sul Cartoncino
             </label>
             <select
               value={selectedSuiteId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setSelectedSuiteId(nextId);
-                if (preset === 'suite') {
-                  const cleanBase = (baseUrl || '').replace(/\/+$/, '');
-                  setCustomUrl(`${cleanBase}/?suite=${encodeURIComponent(nextId)}`);
-                }
-              }}
+              onChange={(e) => setSelectedSuiteId(e.target.value)}
               className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] border border-[#D8D3C8] text-[#1C1A17]"
             >
               {suites.map((s) => (
@@ -335,6 +332,18 @@ export function QrStanzaGenerator({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1 bg-[#F3F1EC] border border-[#E6E2DA]">
               <button
                 type="button"
+                onClick={() => handleSelectPreset('site')}
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  preset === 'site'
+                    ? 'bg-[#FFFFFF] text-[#1C1A17]'
+                    : 'text-[#666158] hover:text-[#1C1A17]'
+                }`}
+              >
+                <Globe className="w-3.5 h-3.5" />
+                Sito Principale
+              </button>
+              <button
+                type="button"
                 onClick={() => handleSelectPreset('wifi')}
                 className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   preset === 'wifi'
@@ -344,18 +353,6 @@ export function QrStanzaGenerator({
               >
                 <Wifi className="w-3.5 h-3.5" />
                 Wi-Fi Casa
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectPreset('suite')}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  preset === 'suite'
-                    ? 'bg-[#FFFFFF] text-[#1C1A17]'
-                    : 'text-[#666158] hover:text-[#1C1A17]'
-                }`}
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                Prenota Diretto
               </button>
               <button
                 type="button"
@@ -371,6 +368,30 @@ export function QrStanzaGenerator({
               </button>
             </div>
           </div>
+
+          {preset === 'site' && (
+            <div className="space-y-2 pt-2 border-t border-[#E6E2DA]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-medium text-[#4B4740]">
+                  Pagina Principale del Sito (per prenotare in tutte le destinazioni)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSiteUrlInput(mainSiteUrl)}
+                  className="text-xs font-medium text-[#2C3E35] hover:underline cursor-pointer"
+                >
+                  Ripristina home sito
+                </button>
+              </div>
+              <input
+                type="url"
+                value={siteUrlInput}
+                onChange={(e) => setSiteUrlInput(e.target.value)}
+                placeholder="https://modo-stays.pages.dev/"
+                className="w-full px-3 py-2 text-xs font-mono bg-[#FAF9F6] border border-[#D8D3C8]"
+              />
+            </div>
+          )}
 
           {preset === 'wifi' && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#E6E2DA]">
@@ -418,26 +439,24 @@ export function QrStanzaGenerator({
             </div>
           )}
 
-          {(preset === 'suite' || preset === 'custom') && (
+          {preset === 'custom' && (
             <div className="space-y-2.5 pt-2 border-t border-[#E6E2DA]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="block text-xs font-medium text-[#4B4740]">
                   Indirizzo web (URL) aperto dal QR Code
                 </label>
-                {preset === 'custom' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCustomUrl(
-                        toShareableMapUrl(mapEmbedUrl || BRAND_INFO.mappaMyMapsUrl)
-                      )
-                    }
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#2C3E35] hover:underline cursor-pointer"
-                  >
-                    <MapPin className="w-3.5 h-3.5" />
-                    Inserisci link Google My Maps
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCustomUrl(
+                      toShareableMapUrl(mapEmbedUrl || BRAND_INFO.mappaMyMapsUrl)
+                    )
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#2C3E35] hover:underline cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  Inserisci link Google My Maps
+                </button>
               </div>
               <input
                 type="url"
@@ -507,7 +526,7 @@ export function QrStanzaGenerator({
                 {BRAND_INFO.nome}
               </div>
               <div className="text-xs text-[#666158] mt-1">
-                {activeSuite?.name || 'Suite Modo Stays'}
+                {activeSuite?.name || 'Modo Stays'}
               </div>
             </div>
 
@@ -539,6 +558,12 @@ export function QrStanzaGenerator({
                 {wifiSecurity !== 'nopass' && wifiPassword.trim() && (
                   <div>Password: {wifiPassword.trim()}</div>
                 )}
+              </div>
+            )}
+
+            {preset === 'site' && qrPayload && (
+              <div className="pt-3 border-t border-[#E6E2DA] text-[11px] font-mono text-[#666158] break-all">
+                {qrPayload}
               </div>
             )}
 

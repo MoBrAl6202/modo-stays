@@ -79,7 +79,7 @@ export function ElencoSuite({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#E6E2DA]">
         <div className="max-w-2xl">
           <div className="text-xs text-[#666158] mb-2">
-            Modo Stays · Francia, Spagna e Italia
+            Modo Stays · Nizza e Milano
           </div>
           <h1 className="font-serif text-4xl sm:text-5xl font-medium text-[#1C1A17] leading-[1.1]">
             Le Nostre Suite
@@ -114,17 +114,6 @@ export function ElencoSuite({
           </button>
           <button
             type="button"
-            onClick={() => setLocationFilter('ibiza')}
-            className={`px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              locationFilter === 'ibiza'
-                ? 'bg-[#FFFFFF] text-[#1C1A17]'
-                : 'text-[#666158] hover:text-[#1C1A17]'
-            }`}
-          >
-            Ibiza · Feb 2027
-          </button>
-          <button
-            type="button"
             onClick={() => setLocationFilter('milano')}
             className={`px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               locationFilter === 'milano'
@@ -137,7 +126,7 @@ export function ElencoSuite({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {filteredSuites.map((suite) => {
           const loc = locationMap[suite.locationId];
           const primaryImage = FOTO_ALLOGGI[suite.id]?.[0] || '';

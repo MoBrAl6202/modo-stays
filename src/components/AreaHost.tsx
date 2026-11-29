@@ -822,7 +822,7 @@ export function AreaHost({ onCatalogUpdated }: AreaHostProps) {
           <div className="font-serif text-3xl text-[#1C1A17] mt-1 tabular-nums">
             {channelCounts.manual} / {waitlist.length}
           </div>
-          <div className="text-xs text-[#666158] mt-1">Blocchi / Iscritti Ibiza & Milano</div>
+          <div className="text-xs text-[#666158] mt-1">Blocchi / Iscritti Milano</div>
         </div>
       </div>
 
@@ -1871,12 +1871,12 @@ export function AreaHost({ onCatalogUpdated }: AreaHostProps) {
           <div className="border border-[#E6E2DA] bg-[#FFFFFF] overflow-x-auto">
             <div className="p-5 border-b border-[#E6E2DA]">
               <h3 className="font-serif text-2xl font-medium text-[#1C1A17]">
-                Lista d’Attesa Nuove Aperture (Ibiza & Milano)
+                Lista d’Attesa Nuova Apertura (Milano)
               </h3>
             </div>
             {waitlist.length === 0 ? (
               <div className="p-6 text-xs text-[#666158]">
-                Nessun iscritto alla lista d’attesa al momento. Le richieste inviate dalle schede di Ibiza e Milano appariranno qui.
+                Nessun iscritto alla lista d’attesa al momento. Le richieste inviate dalla scheda di Milano appariranno qui.
               </div>
             ) : (
               <table className="w-full text-left border-collapse text-xs">

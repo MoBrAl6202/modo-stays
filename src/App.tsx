@@ -127,7 +127,7 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
 
   const handleSelectLocationAction = useCallback(
     (locationId: string) => {
-      if (locationId === 'milano' || locationId === 'ibiza') {
+      if (locationId === 'milano') {
         const devSuite = suites.find((s) => s.locationId === locationId);
         if (devSuite) {
           openSuiteDetail(devSuite.id);
@@ -386,8 +386,8 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
                 </div>
               </div>
 
-              {/* 4-Column Architectural Strip */}
-              <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[#E6E2DA] bg-[#FFFFFF] divide-y sm:divide-y-0 sm:divide-x divide-[#E6E2DA]">
+              {/* 3-Column Architectural Strip */}
+              <div className="mt-12 grid grid-cols-1 md:grid-cols-3 border border-[#E6E2DA] bg-[#FFFFFF] divide-y md:divide-y-0 md:divide-x divide-[#E6E2DA]">
                 <div className="p-5">
                   <div className="text-xs text-[#2C3E35] font-semibold">
                     Nizza · Aperta
@@ -396,18 +396,7 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
                     Boulevard Carlone, 35
                   </div>
                   <div className="text-xs text-[#666158] mt-1">
-                    2 suite prenotabili ora
-                  </div>
-                </div>
-                <div className="p-5">
-                  <div className="text-xs text-[#9A7B4F] font-semibold">
-                    Ibiza · In Sviluppo
-                  </div>
-                  <div className="font-serif text-xl text-[#1C1A17] mt-1">
-                    Apertura Febbraio 2027
-                  </div>
-                  <div className="text-xs text-[#666158] mt-1">
-                    Passeig de Vara de Rey · Eivissa
+                    Suite Carlone Lumière prenotabile ora
                   </div>
                 </div>
                 <div className="p-5">
@@ -418,7 +407,7 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
                     Apertura Agosto 2027
                   </div>
                   <div className="text-xs text-[#666158] mt-1">
-                    Viale Beatrice d’Este, 7
+                    Viale Beatrice d’Este, 7 · Residenza Beatrice
                   </div>
                 </div>
                 <div className="p-5">
@@ -453,32 +442,23 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
                       {BRAND_INFO.vision}
                     </p>
                     <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#1C1A17] mt-2 leading-tight">
-                      Leggerezza mediterranea, calore balearico e design milanese.
+                      Leggerezza mediterranea sulla Riviera e design contemporaneo a Milano.
                     </h2>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-[#DFDAD0]">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4 border-t border-[#DFDAD0]">
                     <div>
                       <h3 className="font-serif text-xl font-medium text-[#1C1A17]">
-                        01. Nizza — Riviera
+                        01. Nizza — Boulevard Carlone, 35
                       </h3>
                       <p className="text-xs sm:text-sm text-[#4B4740] mt-2 leading-relaxed">
-                        Su Boulevard Carlone 35, lino naturale e rovere chiaro incontrano la brezza della Promenade des Anglais. Aperta tutto l’anno.
+                        Su Boulevard Carlone 35, lino naturale e rovere chiaro incontrano la brezza della Promenade des Anglais. Suite Carlone Lumière aperta tutto l’anno.
                       </p>
                     </div>
 
                     <div>
                       <h3 className="font-serif text-xl font-medium text-[#1C1A17]">
-                        02. Ibiza — Feb 2027
-                      </h3>
-                      <p className="text-xs sm:text-sm text-[#4B4740] mt-2 leading-relaxed">
-                        Architettura in calce bianca, legno di sabina e quiete mediterranea nel cuore di Eivissa. Apertura a febbraio 2027.
-                      </p>
-                    </div>
-
-                    <div>
-                      <h3 className="font-serif text-xl font-medium text-[#1C1A17]">
-                        03. Milano — Ago 2027
+                        02. Milano — Ago 2027
                       </h3>
                       <p className="text-xs sm:text-sm text-[#4B4740] mt-2 leading-relaxed">
                         In Viale Beatrice d’Este 7, pietra travertino e noce canaletto affacciati su una corte interna silenziosa. Apertura ad agosto 2027.
@@ -547,7 +527,7 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   {suites.map((suite) => {
                     const loc = locationMap[suite.locationId];
                     const img = FOTO_ALLOGGI[suite.id]?.[0] || '';
@@ -652,7 +632,6 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
           <div className="md:col-span-4 space-y-1.5">
             <div className="font-semibold text-[#1C1A17]">Indirizzi</div>
             <p>Nizza (Aperta) — Boulevard Carlone, 35 · 06000 Nice, Francia</p>
-            <p>Ibiza (Febbraio 2027) — Passeig de Vara de Rey · 07800 Eivissa</p>
             <p>Milano (Agosto 2027) — Viale Beatrice d’Este, 7 · 20122 Milano</p>
           </div>
 

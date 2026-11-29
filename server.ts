@@ -16,6 +16,7 @@ import {
   generateSuiteIcsFeed,
   hasDateOverlap,
   parseIcsFeed,
+  reconcileCatalogState,
   replaceChannelBookingsInState,
   syncSuiteIcsIfNeeded,
   type DatabaseState,
@@ -47,6 +48,9 @@ function loadLocalDb(): DatabaseState {
     if (fs.existsSync(DB_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(DB_PATH, 'utf-8')) as DatabaseState;
       if (parsed && Array.isArray(parsed.suites) && Array.isArray(parsed.locations)) {
+        if (reconcileCatalogState(parsed)) {
+          saveLocalDb(parsed);
+        }
         return parsed;
       }
     }

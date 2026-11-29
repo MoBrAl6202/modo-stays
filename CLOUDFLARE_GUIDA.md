@@ -27,13 +27,11 @@ Tutte le immagini del sito si trovano nella cartella:
 public/foto-alloggi/
 ```
 
-Dentro troverai esattamente questi **6 file `.jpg`**:
+Dentro troverai esattamente questi **4 file `.jpg`**:
 1. `hero-principale.jpg` → La foto grande nella prima pagina iniziale.
 2. `dettaglio-ospitalita.jpg` → La foto editoriale di dettaglio nella prima pagina.
 3. `nizza-carlone-1.jpg` → La foto principale di **Suite Carlone Lumière (Nizza)**.
-4. `nizza-terrazza-1.jpg` → La foto principale di **Atelier Promenade & Terrazza (Nizza)**.
-5. `ibiza-calma-1.jpg` → La foto di anteprima di **Casa Calma (Ibiza — apertura Febbraio 2027)**.
-6. `milano-beatrice-1.jpg` → La foto di anteprima di **Residenza Beatrice (Milano — apertura Agosto 2027)**.
+4. `milano-beatrice-1.jpg` → La foto di anteprima di **Residenza Beatrice (Milano — apertura Agosto 2027)**.
 
 **Come sostituirle senza toccare il codice:**
 1. Prendi le tue foto definitive in formato **`.jpg`** (o `.jpeg`, poi rinominale `.jpg`).
@@ -219,8 +217,8 @@ function doPost(e) {
 
 Dentro il tuo sito, in **Area Host → scheda `QR Code Stanza`**, hai un generatore integrato gratuito che crea i **cartoncini già impaginati** da stampare e incorniciare in camera:
 
-1. **QR per il Wi-Fi automatico:** inserisci nome della rete (`SSID`) e password; quando l'ospite inquadra il QR con la fotocamera del telefono si collega al Wi-Fi con un tocco senza digitare nulla.
-2. **QR "Prenota Diretto" (zero commissioni):** genera un QR che apre direttamente la pagina di quella suite sul tuo sito Modo Stays, perfetto per far riprenotare l'ospite (o i suoi amici) senza passare da Airbnb/Booking.
+1. **QR "Sito Principale" (prenotazioni in tutte le città):** genera un QR che apre la pagina principale del tuo sito Modo Stays, perfetto per far prenotare l'ospite (o i suoi amici) in qualsiasi destinazione senza passare da Airbnb/Booking.
+2. **QR per il Wi-Fi automatico:** inserisci nome della rete (`SSID`) e password; quando l'ospite inquadra il QR con la fotocamera del telefono si collega al Wi-Fi con un tocco senza digitare nulla.
 3. **QR Google My Maps / Guida:** un clic per trasformare in QR code la tua mappa personalizzata con ristoranti e luoghi consigliati (o qualsiasi altro link).
 4. Clicca **`Scarica Cartoncino da Stampare (.png)`** per ottenere subito l'immagine pronta per la stampa (oppure **`Scarica Solo QR (.png)`** se preferisci inserirlo tu su Canva).
 

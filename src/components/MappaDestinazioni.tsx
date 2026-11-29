@@ -24,7 +24,6 @@ interface MappaDestinazioniProps {
 
 const CITY_FOCUS_COORDS: Record<string, { lat: number; lng: number; zoom: number }> = {
   nice: { lat: 43.6948, lng: 7.2414, zoom: 15 },
-  ibiza: { lat: 38.9089, lng: 1.4328, zoom: 15 },
   milano: { lat: 45.4526, lng: 9.1932, zoom: 15 },
 };
 
