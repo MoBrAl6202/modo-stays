@@ -74,6 +74,9 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
         setView('suite-detail');
       }
       window.history.replaceState({}, '', window.location.pathname);
+    } else if (suiteParam) {
+      setSelectedSuiteId(suiteParam);
+      setView('suite-detail');
     }
   }, []);
 

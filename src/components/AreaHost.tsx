@@ -15,11 +15,13 @@ import {
   Mail,
   MapPin,
   Plus,
+  QrCode,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
 import { BRAND_INFO, FOTO_ALLOGGI } from '../CONTENUTI_ALLOGGI';
 import { generaEmailConferma } from '../EMAIL_CONFERMA';
+import { QrStanzaGenerator } from './QrStanzaGenerator';
 import type {
   BookingChannel,
   BookingConflict,
@@ -103,7 +105,7 @@ export function AreaHost({ onCatalogUpdated }: AreaHostProps) {
     useState<SystemIntegrationStatus | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    'calendar' | 'ics' | 'suites' | 'ledger'
+    'calendar' | 'ics' | 'suites' | 'ledger' | 'qr'
   >('calendar');
   const [selectedSuiteFilter, setSelectedSuiteFilter] = useState<string>('all');
   const [selectedChannelFilter, setSelectedChannelFilter] = useState<
@@ -768,6 +770,18 @@ export function AreaHost({ onCatalogUpdated }: AreaHostProps) {
             >
               Registro & Stripe
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('qr')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'qr'
+                  ? 'bg-[#FFFFFF] text-[#1C1A17]'
+                  : 'text-[#666158] hover:text-[#1C1A17]'
+              }`}
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              QR Code Stanza
+            </button>
           </div>
 
           <button
@@ -1144,12 +1158,15 @@ export function AreaHost({ onCatalogUpdated }: AreaHostProps) {
       {/* TAB 2: .ICS CHANNEL SYNC + AUTO-SYNC */}
       {activeTab === 'ics' && (
         <div className="space-y-6">
-          <div className="p-6 bg-[#F3F1EC] border border-[#E6E2DA]">
+          <div className="p-6 bg-[#F3F1EC] border border-[#E6E2DA] space-y-3">
             <h2 className="font-serif text-2xl font-medium text-[#1C1A17]">
               Auto-Sync Intelligente & Collegamento Bidirezionale (.ics)
             </h2>
-            <p className="text-sm text-[#4B4740] mt-2 leading-relaxed max-w-4xl">
+            <p className="text-sm text-[#4B4740] leading-relaxed max-w-4xl">
               Una volta incollati i link <span className="font-mono">.ics</span> di Airbnb e Booking.com, il sistema attiva l’<strong>Auto-Sync Intelligente</strong>: ogni volta che un cliente visita il calendario per prenotare (se sono trascorsi almeno {integrationStatus?.autoSyncIntervalMinutes || 15} minuti dall’ultimo controllo), il server scarica in automatico gli aggiornamenti dai portali e li salva nel database prima di mostrare le date.
+            </p>
+            <p className="text-xs text-[#2C3E35] leading-relaxed max-w-4xl pt-2 border-t border-[#DFDAD0]">
+              <strong>Importante (Regola del Triangolo):</strong> per evitare doppioni infiniti, il link <span className="font-mono">.ics</span> di Modo Stays esporta solo le prenotazioni dirette del sito e i tuoi blocchi manuali. Ricordati quindi di collegare <strong>anche Airbnb ↔ Booking.com direttamente tra loro</strong> (copiando l’.ics di Airbnb dentro Booking.com e viceversa).
             </p>
           </div>
 
@@ -1889,6 +1906,15 @@ export function AreaHost({ onCatalogUpdated }: AreaHostProps) {
             )}
           </div>
         </div>
+      )}
+
+      {/* TAB 5: QR CODE STANZA */}
+      {activeTab === 'qr' && (
+        <QrStanzaGenerator
+          suites={suites}
+          baseUrl={baseUrl}
+          mapEmbedUrl={mapUrlDraft}
+        />
       )}
 
       {rawIcsModalSuite && (

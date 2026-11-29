@@ -120,6 +120,13 @@ Non devi ricordarti di schiacciare "Sincronizza" ogni giorno! Il sito controlla 
 
 Se trova una nuova prenotazione arrivata da Airbnb o Booking, la salva subito nel database `MODO_DB`, blocca quelle date sul sito ed evita doppie prenotazioni!
 
+### Devo collegare anche Airbnb e Booking.com tra di loro?
+**Sì, assolutamente!** Per evitare rimbalzi infiniti tra calendari, il link `.ics` di **Modo Stays** esporta solo le prenotazioni ricevute dal sito e i tuoi blocchi manuali.  
+Quindi lo schema completo è un **triangolo a 3 lati**:
+1. **Modo Stays ↔ Airbnb** (fatto nella tua Area Host + su Airbnb)
+2. **Modo Stays ↔ Booking.com** (fatto nella tua Area Host + su Booking.com)
+3. **Airbnb ↔ Booking.com** (copia il link `.ics` esportato da Airbnb dentro Booking.com, e copia il link `.ics` esportato da Booking.com dentro Airbnb).
+
 ---
 
 ## 7. Come Mandare Email di Conferma a Chiunque **Senza Comprare un Dominio** (Gratis con Gmail!)
@@ -205,6 +212,18 @@ function doPost(e) {
 - **3. Guarda "Posta inviata" nella tua Gmail:** tutto ciò che parte tramite Google Apps Script compare sempre dentro la tua cartella **Posta inviata** di Gmail.
 
 *(Se in futuro vuoi modificare le frasi, gli orari o la firma dell'email, apri **`src/EMAIL_CONFERMA.ts`** su GitHub.)*
+
+---
+
+## 8. Come Generare i QR Code da Lasciare in Stanza
+
+Dentro il tuo sito, in **Area Host → scheda `QR Code Stanza`**, hai un generatore integrato gratuito che crea i **cartoncini già impaginati** da stampare e incorniciare in camera:
+
+1. **QR per il Wi-Fi automatico:** inserisci nome della rete (`SSID`) e password; quando l'ospite inquadra il QR con la fotocamera del telefono si collega al Wi-Fi con un tocco senza digitare nulla.
+2. **QR "Prenota Diretto" (zero commissioni):** genera un QR che apre direttamente la pagina di quella suite sul tuo sito Modo Stays, perfetto per far riprenotare l'ospite (o i suoi amici) senza passare da Airbnb/Booking.
+3. **QR Google My Maps / Guida:** un clic per trasformare in QR code la tua mappa personalizzata con ristoranti e luoghi consigliati (o qualsiasi altro link).
+4. Clicca **`Scarica Cartoncino da Stampare (.png)`** per ottenere subito l'immagine pronta per la stampa (oppure **`Scarica Solo QR (.png)`** se preferisci inserirlo tu su Canva).
+
 
 
 
