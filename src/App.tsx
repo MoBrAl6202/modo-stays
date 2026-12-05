@@ -628,6 +628,11 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
                           <p className="text-xs sm:text-sm text-[#4B4740] mt-1.5 leading-relaxed">
                             {step.summary}
                           </p>
+                          {step.highlight && (
+                            <p className="mt-2.5 px-3 py-2 bg-[#E9EFEA] border-l-2 border-[#2C3E35] text-xs font-medium text-[#1F2D26] leading-relaxed">
+                              {step.highlight}
+                            </p>
+                          )}
                         </div>
                       </div>
                     ))}

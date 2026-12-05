@@ -1,4 +1,4 @@
-import type { AppLanguage, CommunityTopic } from './types';
+import type { AppLanguage } from './types';
 
 export interface TranslationBundle {
   nav: {
@@ -51,6 +51,7 @@ export interface TranslationBundle {
       title: string;
       summary: string;
       badge?: string;
+      highlight?: string;
     }>;
   };
   destinations: {
@@ -164,24 +165,24 @@ export interface TranslationBundle {
     subtitle: string;
     loginPanelTitle: string;
     loginPanelDesc: string;
+    loginEmailNotice: string;
     loggedInAs: string;
-    newPostTitle: string;
-    postCityLabel: string;
-    postTopicLabel: string;
-    postTitlePlaceholder: string;
-    postBodyPlaceholder: string;
-    publishPost: string;
-    filterAllCities: string;
+    citiesListTitle: string;
+    citiesListHint: string;
+    chatTitlePrefix: string;
+    chatSubtitleNice: string;
+    chatSubtitleMilano: string;
+    messagePlaceholderNice: string;
+    messagePlaceholderMilano: string;
+    sendMessage: string;
     filterNice: string;
     filterMilano: string;
-    filterGeneral: string;
-    topics: Record<CommunityTopic, string>;
-    replyPlaceholder: string;
-    replyButton: string;
     signInToInteract: string;
-    deletePost: string;
+    deleteMessage: string;
     emptyState: string;
-    repliesCount: string;
+    messagesCount: string;
+    openCityBadge: string;
+    upcomingCityBadge: string;
   };
   host: {
     loginTitle: string;
@@ -196,6 +197,7 @@ export interface TranslationBundle {
     logout: string;
     tabCalendar: string;
     tabRequests: string;
+    tabCommunity: string;
     tabSuitesQr: string;
     tabIcs: string;
     statRequests: string;
@@ -210,6 +212,14 @@ export interface TranslationBundle {
     resendEmailBtn: string;
     emailSentBadge: string;
     removeBtn: string;
+    communityMembersTitle: string;
+    communityMembersDesc: string;
+    communityMembersEmpty: string;
+    communityMessagesTitle: string;
+    communityMessagesDesc: string;
+    communityMessagesEmpty: string;
+    removeMemberBtn: string;
+    deleteMessageBtn: string;
   };
   footer: {
     addressesTitle: string;
@@ -301,9 +311,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
         },
         {
           number: '05',
-          title: 'Enjoy Your Stay & Check-Out',
+          title: 'Enjoy Your Stay & Circular Check-Out',
           summary:
-            'Settle in and connect with the community. At check-out, after a simple condition inspection, your security deposit is returned in full.',
+            'Settle in and connect with the community. At check-out, your security deposit is returned in full after a simple condition check.',
+          highlight:
+            'Circular Economy Standard: The room and apartment must be left clean and tidy—just as you originally found them, ready for the next flatmate.',
         },
       ],
     },
@@ -426,53 +438,48 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       errAboutYou: 'Please tell us a little about yourself and your stay.',
     },
     community: {
-      kicker: 'Modo Community · Connect Before & During Your Stay',
-      title: 'A place to belong in your new city.',
+      kicker: 'Modo Community · City Chats',
+      title: 'Connect with people in your city.',
       subtitle:
-        'Sign in with your Modo Stays account to share how your stay went, exchange practical tips on work, bureaucracy, cafés and neighborhoods, and help fellow newcomers settle in.',
+        'Select a city below to join its community chat, ask practical questions, and help fellow residents settle in.',
       loginPanelTitle: 'Member Access',
       loginPanelDesc:
-        'Creating an account lets you submit apartment applications and post in the Modo Community.',
+        'Sign in or create an account to receive a confirmation email, post in city chats, and apply for apartments.',
+      loginEmailNotice: 'A confirmation email has been sent to your address.',
       loggedInAs: 'Signed in as',
-      newPostTitle: 'Share an Experience or Local Tip',
-      postCityLabel: 'City',
-      postTopicLabel: 'Topic',
-      postTitlePlaceholder: 'e.g. Best coworking cafés near Boulevard Carlone',
-      postBodyPlaceholder:
-        'Share what helped you settle in, transport tips, local spots, or ask a question to others working/studying in the city...',
-      publishPost: 'Publish to Community',
-      filterAllCities: 'All Cities',
+      citiesListTitle: 'Cities',
+      citiesListHint: 'Choose a destination to open its chat.',
+      chatTitlePrefix: 'Community Chat',
+      chatSubtitleNice: 'Nice · Boulevard Carlone, 35 & Côte d’Azur residents',
+      chatSubtitleMilano: "Milan · Viale Beatrice d'Este, 7 (Opening Aug 2027)",
+      messagePlaceholderNice: 'Write a message to the Nice chat...',
+      messagePlaceholderMilano: 'Write a message to the Milan chat...',
+      sendMessage: 'Send',
       filterNice: 'Nice',
       filterMilano: 'Milan',
-      filterGeneral: 'Relocation Tips',
-      topics: {
-        tips: 'City Tips & Settling In',
-        work: 'Remote Work & Study',
-        housing: 'Living at Modo Stays',
-        meetup: 'Meetups & Coffee',
-      },
-      replyPlaceholder: 'Write a helpful reply...',
-      replyButton: 'Reply',
-      signInToInteract: 'Sign in above to publish a post or reply to other members.',
-      deletePost: 'Delete',
-      emptyState: 'No posts in this category yet. Start the conversation!',
-      repliesCount: 'replies',
+      signInToInteract: 'Sign in or create an account on the left to write in this city chat.',
+      deleteMessage: 'Delete',
+      emptyState: 'No messages in this city chat yet. Say hello!',
+      messagesCount: 'messages',
+      openCityBadge: 'Open',
+      upcomingCityBadge: 'Aug 2027',
     },
     host: {
       loginTitle: 'Modo Stays Host Console',
       loginDesc:
-        'Private area to manage monthly availability blocks, review tenant applications, send document emails, adjust monthly rates and generate room QR codes.',
+        'Private area to manage monthly availability blocks, review tenant applications, moderate the Modo Community, adjust monthly rates and generate room QR codes.',
       accessCodeLabel: 'Host Access Code',
       accessCodePlaceholder: 'Enter owner passcode',
       accessCodeHint: 'Default demo code: 2026 (configurable via HOST_ACCESS_CODE).',
       loginButton: 'Enter Host Area',
       consoleKicker: 'Host Management · Mid-to-Long Term Stays',
-      consoleTitle: 'Availability, Applications & Apartments',
+      consoleTitle: 'Availability, Applications & Community',
       consoleSubtitle:
-        'Approve incoming tenant requests, manually block or unblock dates on the public calendar, update monthly pricing and email applicants.',
+        'Approve tenant requests, manually block dates, moderate Modo Community members & chat messages, and update monthly pricing.',
       logout: 'Sign Out',
       tabCalendar: 'Calendar & Blocks',
       tabRequests: 'Applications & Email',
+      tabCommunity: 'Community',
       tabSuitesQr: 'Suites, Rent & QR',
       tabIcs: 'Optional .ics Sync',
       statRequests: 'Pending Requests',
@@ -488,6 +495,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       resendEmailBtn: 'Resend / Preview Email',
       emailSentBadge: 'Email Sent',
       removeBtn: 'Remove',
+      communityMembersTitle: 'Registered Community Members',
+      communityMembersDesc:
+        'View all signed-up member emails and remove any member whose account should no longer have access.',
+      communityMembersEmpty: 'No registered community members yet.',
+      communityMessagesTitle: 'City Chat Messages Moderation',
+      communityMessagesDesc:
+        'Review messages in Nice and Milan chats and delete any content that violates community guidelines.',
+      communityMessagesEmpty: 'No chat messages in this city yet.',
+      removeMemberBtn: 'Remove Member',
+      deleteMessageBtn: 'Delete Message',
     },
     footer: {
       addressesTitle: 'Locations',
@@ -592,9 +609,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
         },
         {
           number: '05',
-          title: 'Séjour & Restitution du Dépôt',
+          title: 'Séjour & Check-Out Circulaire',
           summary:
             'Profitez de votre séjour et échangez avec la communauté. Au départ, après un simple état des lieux, le dépôt de garantie est restitué.',
+          highlight:
+            'Économie circulaire : la chambre et l’appartement doivent être laissés propres et rangés, exactement comme trouvés à l’origine, prêts pour le prochain colocataire.',
         },
       ],
     },
@@ -717,54 +736,49 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       errAboutYou: 'Veuillez décrire brièvement votre profil et votre séjour.',
     },
     community: {
-      kicker: 'Modo Community · Entraide & Connexions Locales',
-      title: 'Trouvez vos repères dans votre nouvelle ville.',
+      kicker: 'Modo Community · Salons par Ville',
+      title: 'Échangez dans votre nouvelle ville.',
       subtitle:
-        'Connectez-vous avec votre compte Modo Stays pour partager votre expérience, échanger des conseils pratiques (travail, démarches, cafés) et aider les nouveaux arrivants.',
+        'Choisissez une ville ci-dessous pour rejoindre son chat communautaire, poser vos questions et aider les nouveaux arrivants.',
       loginPanelTitle: 'Espace Membre',
       loginPanelDesc:
-        'Un seul compte pour envoyer vos demandes de location et participer à la communauté.',
+        'Connectez-vous ou créez un compte pour recevoir votre e-mail de confirmation, discuter par ville et postuler.',
+      loginEmailNotice: 'Un e-mail de confirmation vient d’être envoyé à votre adresse.',
       loggedInAs: 'Connecté en tant que',
-      newPostTitle: 'Partager un Conseil ou Témoignage',
-      postCityLabel: 'Ville',
-      postTopicLabel: 'Sujet',
-      postTitlePlaceholder: 'Ex. Meilleurs cafés pour télétravailler à Carlone',
-      postBodyPlaceholder:
-        'Partagez votre retour sur votre séjour, des conseils pour travailler/étudier ici ou posez vos questions...',
-      publishPost: 'Publier dans la Communauté',
-      filterAllCities: 'Toutes les villes',
+      citiesListTitle: 'Villes',
+      citiesListHint: 'Sélectionnez une ville pour ouvrir son chat.',
+      chatTitlePrefix: 'Chat Communauté',
+      chatSubtitleNice: 'Nice · Boulevard Carlone, 35 & résidents Côte d’Azur',
+      chatSubtitleMilano: "Milan · Viale Beatrice d'Este, 7 (Ouverture Août 2027)",
+      messagePlaceholderNice: 'Écrivez un message dans le chat de Nice...',
+      messagePlaceholderMilano: 'Écrivez un message dans le chat de Milan...',
+      sendMessage: 'Envoyer',
       filterNice: 'Nice',
       filterMilano: 'Milan',
-      filterGeneral: 'Vie & Conseils',
-      topics: {
-        tips: 'Conseils & Quartier',
-        work: 'Travail & Études',
-        housing: 'Séjours Modo Stays',
-        meetup: 'Rencontres & Cafés',
-      },
-      replyPlaceholder: 'Écrire une réponse utile...',
-      replyButton: 'Répondre',
       signInToInteract:
-        'Connectez-vous ci-dessus pour publier un message ou répondre aux membres.',
-      deletePost: 'Supprimer',
-      emptyState: 'Aucun message dans cette catégorie pour le moment.',
-      repliesCount: 'réponses',
+        'Connectez-vous ou créez un compte à gauche pour écrire dans le chat de cette ville.',
+      deleteMessage: 'Supprimer',
+      emptyState: 'Aucun message dans ce chat pour le moment.',
+      messagesCount: 'messages',
+      openCityBadge: 'Ouvert',
+      upcomingCityBadge: 'Août 2027',
     },
     host: {
       loginTitle: 'Console Hôte Modo Stays',
       loginDesc:
-        'Espace privé pour bloquer/débloquer le calendrier mensuel, examiner les demandes des locataires, envoyer les e-mails de documents et générer les QR codes.',
+        'Espace privé pour bloquer le calendrier mensuel, gérer les candidatures, modérer la Modo Community et générer les QR codes.',
       accessCodeLabel: 'Code d’accès Hôte',
       accessCodePlaceholder: 'Entrez le code propriétaire',
       accessCodeHint: 'Code par défaut : 2026 (modifiable via HOST_ACCESS_CODE).',
       loginButton: 'Accéder à l’Espace Hôte',
       consoleKicker: 'Gestion Hôte · Moyen & Long Terme',
-      consoleTitle: 'Calendrier, Candidatures & Logements',
+      consoleTitle: 'Calendrier, Candidatures & Communauté',
       consoleSubtitle:
-        'Validez les demandes reçues, bloquez manuellement les dates confirmées sur le calendrier public et ajustez vos loyers mensuels.',
+        'Validez les demandes, bloquez le calendrier, modérez les membres et messages de la communauté et ajustez les loyers.',
       logout: 'Déconnexion',
       tabCalendar: 'Calendrier & Blocs',
       tabRequests: 'Demandes & E-mails',
+      tabCommunity: 'Communauté',
       tabSuitesQr: 'Logements, Prix & QR',
       tabIcs: '.ics (Optionnel)',
       statRequests: 'Demandes en attente',
@@ -780,6 +794,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       resendEmailBtn: 'Renvoyer / Voir E-mail',
       emailSentBadge: 'E-mail envoyé',
       removeBtn: 'Supprimer',
+      communityMembersTitle: 'Membres Inscrits à la Communauté',
+      communityMembersDesc:
+        'Consultez les e-mails des personnes inscrites et retirez un membre si nécessaire.',
+      communityMembersEmpty: 'Aucun membre inscrit pour le moment.',
+      communityMessagesTitle: 'Modération des Chats par Ville',
+      communityMessagesDesc:
+        'Supprimez tout message ne respectant pas les règles de la communauté.',
+      communityMessagesEmpty: 'Aucun message dans cette ville.',
+      removeMemberBtn: 'Retirer le membre',
+      deleteMessageBtn: 'Supprimer le message',
     },
     footer: {
       addressesTitle: 'Adresses',
@@ -884,9 +908,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
         },
         {
           number: '05',
-          title: 'Goditi il Soggiorno e Check-out',
+          title: 'Goditi il Soggiorno e Check-out Circolare',
           summary:
-            'Vivi la casa e la community. A fine soggiorno, dopo una semplice verifica dell’alloggio (riconsegnato pulito e integro), ti restituiamo il deposito.',
+            'Vivi la casa e la community. Al termine del soggiorno, dopo una semplice verifica dell’alloggio, ti restituiamo il deposito.',
+          highlight:
+            'Circular Economy: la camera e l’alloggio vanno lasciati puliti e in ordine esattamente come trovati all’origine, pronti per il prossimo coinquilino.',
         },
       ],
     },
@@ -1009,54 +1035,49 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       errAboutYou: 'Raccontaci brevemente di te e del motivo del soggiorno.',
     },
     community: {
-      kicker: 'Modo Community · Connetti Persone e Consigli Locali',
-      title: 'Sentiti a casa fin dal primo giorno.',
+      kicker: 'Modo Community · Chat per Città',
+      title: 'Connettiti con chi vive nella tua città.',
       subtitle:
-        'Accedi con il tuo account Modo Stays per condividere com’è stato il tuo soggiorno, aiutare chi si trasferisce per lavoro o studio e scambiare consigli sulla città.',
+        'Scegli la città dall’elenco per entrare nella chat dedicata, fare domande e aiutare chi si trasferisce.',
       loginPanelTitle: 'Accesso Membri',
       loginPanelDesc:
-        'Un unico account gratuito per candidarti agli appartamenti e partecipare alla Modo Community.',
+        'Registrati o accedi con la tua email per ricevere l’email di conferma, scrivere nelle chat cittadine e inviare richieste.',
+      loginEmailNotice: 'Email di conferma inviata al tuo indirizzo.',
       loggedInAs: 'Connesso come',
-      newPostTitle: 'Condividi un Consiglio o la Tua Esperienza',
-      postCityLabel: 'Città',
-      postTopicLabel: 'Argomento',
-      postTitlePlaceholder: 'Es. I migliori caffè con Wi-Fi vicino Boulevard Carlone',
-      postBodyPlaceholder:
-        'Racconta com’è andato il soggiorno, consigli pratici per chi lavora o studia in città, o fai una domanda alla community...',
-      publishPost: 'Pubblica nella Community',
-      filterAllCities: 'Tutte le città',
+      citiesListTitle: 'Città',
+      citiesListHint: 'Seleziona una città per aprire la sua chat.',
+      chatTitlePrefix: 'Chat Community',
+      chatSubtitleNice: 'Nizza · Boulevard Carlone, 35 & residenti Costa Azzurra',
+      chatSubtitleMilano: "Milano · Viale Beatrice d'Este, 7 (Apertura Agosto 2027)",
+      messagePlaceholderNice: 'Scrivi un messaggio nella chat di Nizza...',
+      messagePlaceholderMilano: 'Scrivi un messaggio nella chat di Milano...',
+      sendMessage: 'Invia',
       filterNice: 'Nizza',
       filterMilano: 'Milano',
-      filterGeneral: 'Vita & Trasferimenti',
-      topics: {
-        tips: 'Consigli Città',
-        work: 'Lavoro & Studio',
-        housing: 'Esperienze Modo Stays',
-        meetup: 'Incontri & Caffè',
-      },
-      replyPlaceholder: 'Scrivi una risposta per aiutare...',
-      replyButton: 'Rispondi',
       signInToInteract:
-        'Accedi o registrati qui sopra per scrivere un post o rispondere agli altri membri.',
-      deletePost: 'Elimina',
-      emptyState: 'Ancora nessun messaggio in questa sezione. Inizia tu la conversazione!',
-      repliesCount: 'risposte',
+        'Accedi o registrati qui a sinistra per scrivere nella chat di questa città.',
+      deleteMessage: 'Elimina',
+      emptyState: 'Ancora nessun messaggio in questa chat. Scrivi per primo!',
+      messagesCount: 'messaggi',
+      openCityBadge: 'Aperta',
+      upcomingCityBadge: 'Ago 2027',
     },
     host: {
       loginTitle: 'Area Riservata Host · Modo Stays',
       loginDesc:
-        'Console semplificata per bloccare o liberare il calendario delle stanze, gestire le richieste ricevute, inviare email con i documenti e aggiornare i prezzi mensili.',
+        'Console semplificata per gestire calendario, richieste ricevute, membri e messaggi della community, prezzi mensili e QR code.',
       accessCodeLabel: 'Codice di accesso Host',
       accessCodePlaceholder: 'Inserisci il codice proprietario',
       accessCodeHint: 'Codice predefinito: 2026 (modificabile tramite HOST_ACCESS_CODE).',
       loginButton: 'Accedi all’Area Host',
       consoleKicker: 'Gestione Host · Affitto Medio-Lungo Termine',
-      consoleTitle: 'Calendario, Richieste & Alloggi',
+      consoleTitle: 'Calendario, Richieste & Community',
       consoleSubtitle:
-        'Blocca manualmente le date sul calendario pubblico quando confermi un inquilino, rispondi alle richieste via email e gestisci il prezzo mensile.',
+        'Blocca manualmente le date, gestisci le richieste, modera iscritti e messaggi della Modo Community e aggiorna i canoni.',
       logout: 'Esci',
       tabCalendar: 'Calendario & Blocchi',
       tabRequests: 'Richieste & Email',
+      tabCommunity: 'Community',
       tabSuitesQr: 'Alloggi, Prezzo & QR',
       tabIcs: 'Link .ics (Opzionale)',
       statRequests: 'Richieste Ricevute',
@@ -1072,6 +1093,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       resendEmailBtn: 'Reinvia / Vedi Email',
       emailSentBadge: 'Email Inviata',
       removeBtn: 'Rimuovi',
+      communityMembersTitle: 'Persone Iscritte alla Community',
+      communityMembersDesc:
+        'Visualizza tutte le email degli utenti registrati e rimuovi chi non rispetta le linee guida.',
+      communityMembersEmpty: 'Nessun utente registrato al momento.',
+      communityMessagesTitle: 'Moderazione Messaggi Chat Città',
+      communityMessagesDesc:
+        'Controlla i messaggi delle chat di Nizza e Milano ed elimina quelli che violano le linee guida.',
+      communityMessagesEmpty: 'Nessun messaggio presente per questa città.',
+      removeMemberBtn: 'Rimuovi Utente',
+      deleteMessageBtn: 'Elimina Messaggio',
     },
     footer: {
       addressesTitle: 'Indirizzi',

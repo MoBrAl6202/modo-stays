@@ -13,9 +13,11 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageSquare,
   Plus,
   RefreshCw,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { BRAND_INFO, FOTO_ALLOGGI } from '../CONTENUTI_ALLOGGI';
 import { generaEmailConferma } from '../EMAIL_CONFERMA';
@@ -26,6 +28,8 @@ import type {
   BookingChannel,
   BookingConflict,
   BookingRecord,
+  CommunityPost,
+  PublicCommunityUser,
   Suite,
   SystemIntegrationStatus,
   WaitlistEntry,
@@ -87,11 +91,16 @@ export function AreaHost({ lang, onCatalogUpdated }: AreaHostProps) {
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [conflicts, setConflicts] = useState<BookingConflict[]>([]);
   const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
+  const [communityUsers, setCommunityUsers] = useState<PublicCommunityUser[]>([]);
+  const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>([]);
+  const [communityCityFilter, setCommunityCityFilter] = useState<'all' | 'nice' | 'milano'>(
+    'all'
+  );
   const [integrationStatus, setIntegrationStatus] =
     useState<SystemIntegrationStatus | null>(null);
 
   const [activeTab, setActiveTab] = useState<
-    'calendar' | 'requests' | 'suites' | 'ics'
+    'calendar' | 'requests' | 'community' | 'suites' | 'ics'
   >('calendar');
   const [selectedSuiteFilter, setSelectedSuiteFilter] = useState<string>('all');
   const [selectedBooking, setSelectedBooking] = useState<BookingRecord | null>(null);
@@ -166,12 +175,16 @@ export function AreaHost({ lang, onCatalogUpdated }: AreaHostProps) {
           bookings: BookingRecord[];
           conflicts: BookingConflict[];
           waitlist: WaitlistEntry[];
+          users?: PublicCommunityUser[];
+          communityPosts?: CommunityPost[];
           integrationStatus: SystemIntegrationStatus;
         };
         setSuites(data.suites);
         setBookings(data.bookings);
         setConflicts(data.conflicts);
         setWaitlist(data.waitlist);
+        setCommunityUsers(data.users || []);
+        setCommunityPosts(data.communityPosts || []);
         setIntegrationStatus(data.integrationStatus);
         if (data.integrationStatus?.mapEmbedUrl !== undefined) {
           setMapUrlDraft(data.integrationStatus.mapEmbedUrl);
@@ -345,6 +358,51 @@ export function AreaHost({ lang, onCatalogUpdated }: AreaHostProps) {
     if (res.ok) {
       if (selectedBooking?.id === bookingId) setSelectedBooking(null);
       await fetchHostData(hostCode);
+    }
+  };
+
+  const handleRemoveCommunityUser = async (userId: string) => {
+    setSyncMessage('');
+    setSyncError('');
+    const res = await fetch(`/api/host/community/users/${userId}`, {
+      method: 'DELETE',
+      headers: { 'x-host-code': hostCode },
+    });
+    if (res.ok) {
+      setSyncMessage('Member removed from Modo Community.');
+      await fetchHostData(hostCode);
+    } else {
+      setSyncError('Failed to remove member.');
+    }
+  };
+
+  const handleDeleteCommunityMessage = async (postId: string) => {
+    setSyncMessage('');
+    setSyncError('');
+    const res = await fetch(`/api/host/community/posts/${postId}`, {
+      method: 'DELETE',
+      headers: { 'x-host-code': hostCode },
+    });
+    if (res.ok) {
+      setSyncMessage('Community message deleted.');
+      await fetchHostData(hostCode);
+    } else {
+      setSyncError('Failed to delete message.');
+    }
+  };
+
+  const handleDeleteCommunityReply = async (postId: string, replyId: string) => {
+    setSyncMessage('');
+    setSyncError('');
+    const res = await fetch(`/api/host/community/posts/${postId}/replies/${replyId}`, {
+      method: 'DELETE',
+      headers: { 'x-host-code': hostCode },
+    });
+    if (res.ok) {
+      setSyncMessage('Reply deleted.');
+      await fetchHostData(hostCode);
+    } else {
+      setSyncError('Failed to delete reply.');
     }
   };
 
@@ -653,6 +711,7 @@ export function AreaHost({ lang, onCatalogUpdated }: AreaHostProps) {
               [
                 { key: 'calendar', label: t.host.tabCalendar },
                 { key: 'requests', label: t.host.tabRequests },
+                { key: 'community', label: t.host.tabCommunity },
                 { key: 'suites', label: t.host.tabSuitesQr },
                 { key: 'ics', label: t.host.tabIcs },
               ] as const
@@ -1184,7 +1243,197 @@ export function AreaHost({ lang, onCatalogUpdated }: AreaHostProps) {
         </div>
       )}
 
-      {/* TAB 3: SUITES, MONTHLY RENT & ROOM QR CODE */}
+      {/* TAB 3: COMMUNITY MODERATION (REGISTERED EMAILS + CHAT MESSAGES) */}
+      {activeTab === 'community' && (
+        <div className="space-y-8">
+          {/* Registered Members */}
+          <div className="border border-[#E6E2DA] bg-[#FFFFFF] overflow-x-auto">
+            <div className="p-5 border-b border-[#E6E2DA] flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#2C3E35]">
+                  <Users className="w-4 h-4" />
+                  <span>{t.host.tabCommunity}</span>
+                </div>
+                <h3 className="font-serif text-2xl font-medium text-[#1C1A17] mt-0.5">
+                  {t.host.communityMembersTitle}
+                </h3>
+                <p className="text-xs text-[#666158] mt-1">
+                  {t.host.communityMembersDesc}
+                </p>
+              </div>
+              <div className="px-3.5 py-2 border border-[#D8D3C8] bg-[#FAF9F6] text-xs font-mono text-[#1C1A17] tabular-nums">
+                {communityUsers.length} members
+              </div>
+            </div>
+
+            {communityUsers.length === 0 ? (
+              <div className="p-6 text-xs text-[#666158]">
+                {t.host.communityMembersEmpty}
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#E6E2DA] bg-[#FAF9F6] text-[#666158]">
+                    <th className="py-3 px-4 font-medium">Name</th>
+                    <th className="py-3 px-4 font-medium">Email</th>
+                    <th className="py-3 px-4 font-medium">Origin / Role</th>
+                    <th className="py-3 px-4 font-medium">Joined</th>
+                    <th className="py-3 px-4 font-medium text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E6E2DA]">
+                  {communityUsers.map((u) => (
+                    <tr key={u.id} className="hover:bg-[#FAF9F6]">
+                      <td className="py-3 px-4 font-medium text-[#1C1A17]">{u.name}</td>
+                      <td className="py-3 px-4 font-mono text-[#2C3E35]">{u.email}</td>
+                      <td className="py-3 px-4 text-[#4B4740]">
+                        {u.roleLabel || 'Member'}
+                        {u.city ? ` · ${u.city}` : ''}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#666158]">
+                        {u.createdAt.slice(0, 10)}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCommunityUser(u.id)}
+                          className="inline-flex items-center gap-1 text-[#B84A39] font-medium hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          {t.host.removeMemberBtn}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {/* City Chat Messages Moderation */}
+          <div className="border border-[#E6E2DA] bg-[#FFFFFF]">
+            <div className="p-5 border-b border-[#E6E2DA] flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#2C3E35]">
+                  <MessageSquare className="w-4 h-4" />
+                  <span>{t.community.chatTitlePrefix}</span>
+                </div>
+                <h3 className="font-serif text-2xl font-medium text-[#1C1A17] mt-0.5">
+                  {t.host.communityMessagesTitle}
+                </h3>
+                <p className="text-xs text-[#666158] mt-1">
+                  {t.host.communityMessagesDesc}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 p-1 bg-[#F3F1EC] border border-[#E6E2DA]">
+                {(
+                  [
+                    { key: 'all', label: t.suitesDirectory.filterAll },
+                    { key: 'nice', label: t.community.filterNice },
+                    { key: 'milano', label: t.community.filterMilano },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setCommunityCityFilter(item.key)}
+                    className={`px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                      communityCityFilter === item.key
+                        ? 'bg-[#FFFFFF] text-[#1C1A17]'
+                        : 'text-[#666158] hover:text-[#1C1A17]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(() => {
+              const visiblePosts = communityPosts.filter((p) => {
+                if (communityCityFilter === 'all') return true;
+                return p.cityTag === communityCityFilter;
+              });
+              if (visiblePosts.length === 0) {
+                return (
+                  <div className="p-6 text-xs text-[#666158]">
+                    {t.host.communityMessagesEmpty}
+                  </div>
+                );
+              }
+              return (
+                <div className="divide-y divide-[#E6E2DA]">
+                  {visiblePosts.map((msg) => (
+                    <div key={msg.id} className="p-5 space-y-2.5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="text-xs">
+                          <span className="inline-block px-2 py-0.5 bg-[#E9EFEA] text-[#2C3E35] font-semibold uppercase text-[10px] mr-2">
+                            {msg.cityTag === 'milano'
+                              ? t.community.filterMilano
+                              : msg.cityTag === 'nice'
+                              ? t.community.filterNice
+                              : 'General'}
+                          </span>
+                          <strong className="text-[#1C1A17]">{msg.authorName}</strong>{' '}
+                          <span className="text-[#666158]">
+                            · {msg.authorRole} · {msg.createdAt.slice(0, 16).replace('T', ' ')}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCommunityMessage(msg.id)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#B84A39] hover:underline cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          {t.host.deleteMessageBtn}
+                        </button>
+                      </div>
+
+                      {msg.title && (
+                        <div className="text-sm font-medium text-[#1C1A17]">
+                          {msg.title}
+                        </div>
+                      )}
+                      <p className="text-sm text-[#3D3A34] leading-relaxed whitespace-pre-line">
+                        {msg.body}
+                      </p>
+
+                      {msg.replies && msg.replies.length > 0 && (
+                        <div className="mt-2 pl-4 border-l border-[#D8D3C8] space-y-2">
+                          {msg.replies.map((rep) => (
+                            <div
+                              key={rep.id}
+                              className="flex items-start justify-between gap-3 text-xs"
+                            >
+                              <div>
+                                <strong className="text-[#1C1A17]">
+                                  {rep.authorName}:
+                                </strong>{' '}
+                                <span className="text-[#4B4740]">{rep.body}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCommunityReply(msg.id, rep.id)}
+                                className="text-[#B84A39] hover:underline cursor-pointer shrink-0"
+                              >
+                                {t.host.removeBtn}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: SUITES, MONTHLY RENT & ROOM QR CODE */}
       {activeTab === 'suites' && (
         <div className="space-y-8">
           <form

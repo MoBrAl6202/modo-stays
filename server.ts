@@ -35,6 +35,7 @@ import {
 import { BRAND_INFO } from './src/CONTENUTI_ALLOGGI.ts';
 import {
   IMPOSTAZIONI_EMAIL,
+  inviaEmailAccessoMember,
   inviaEmailConfermaResend,
 } from './src/EMAIL_CONFERMA.ts';
 import type {
@@ -245,18 +246,22 @@ async function startServer(): Promise<void> {
   // ============================================================================
 
   app.post('/api/auth/register', async (req, res) => {
-    const { name, email, password, city, roleLabel, bio } = (req.body || {}) as {
+    const { name, email, password, city, roleLabel, bio, preferredLanguage } = (req.body ||
+      {}) as {
       name?: string;
       email?: string;
       password?: string;
       city?: string;
       roleLabel?: string;
       bio?: string;
+      preferredLanguage?: AppLanguage;
     };
 
     const cleanName = String(name || '').trim();
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
+    const lang: AppLanguage =
+      preferredLanguage === 'fr' || preferredLanguage === 'it' ? preferredLanguage : 'en';
 
     if (cleanName.length < 2) {
       res.status(400).json({ error: 'Please enter your full name.' });
@@ -286,7 +291,7 @@ async function startServer(): Promise<void> {
       email: cleanEmail,
       passwordHash,
       city: String(city || '').trim().slice(0, 80),
-      roleLabel: String(roleLabel || 'Relocating Member').trim().slice(0, 80),
+      roleLabel: String(roleLabel || 'Community Member').trim().slice(0, 80),
       bio: String(bio || '').trim().slice(0, 400),
       createdAt: new Date().toISOString(),
     };
@@ -295,19 +300,35 @@ async function startServer(): Promise<void> {
     saveLocalDb(dbState);
 
     const token = await createMemberToken(newUser, getSigningKey(dbState));
+    const emailStatus = await inviaEmailAccessoMember({
+      gmailWebhookUrl: process.env.GMAIL_WEBHOOK_URL,
+      gmailWebhookSecret: process.env.GMAIL_WEBHOOK_SECRET,
+      resendApiKey: process.env.RESEND_API_KEY,
+      fromEmail: process.env.EMAIL_FROM,
+      hostNotificationEmail: process.env.HOST_NOTIFICATION_EMAIL,
+      name: newUser.name,
+      email: newUser.email,
+      eventType: 'register',
+      lang,
+    });
+
     res.status(201).json({
       token,
       user: toPublicCommunityUser(newUser),
+      emailStatus,
     });
   });
 
   app.post('/api/auth/login', async (req, res) => {
-    const { email, password } = (req.body || {}) as {
+    const { email, password, preferredLanguage } = (req.body || {}) as {
       email?: string;
       password?: string;
+      preferredLanguage?: AppLanguage;
     };
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
+    const lang: AppLanguage =
+      preferredLanguage === 'fr' || preferredLanguage === 'it' ? preferredLanguage : 'en';
 
     if (!isValidEmail(cleanEmail) || !cleanPassword) {
       res.status(400).json({ error: 'Enter your email and password.' });
@@ -323,9 +344,22 @@ async function startServer(): Promise<void> {
     }
 
     const token = await createMemberToken(found, getSigningKey(dbState));
+    const emailStatus = await inviaEmailAccessoMember({
+      gmailWebhookUrl: process.env.GMAIL_WEBHOOK_URL,
+      gmailWebhookSecret: process.env.GMAIL_WEBHOOK_SECRET,
+      resendApiKey: process.env.RESEND_API_KEY,
+      fromEmail: process.env.EMAIL_FROM,
+      hostNotificationEmail: process.env.HOST_NOTIFICATION_EMAIL,
+      name: found.name,
+      email: found.email,
+      eventType: 'login',
+      lang,
+    });
+
     res.json({
       token,
       user: toPublicCommunityUser(found),
+      emailStatus,
     });
   });
 
@@ -352,7 +386,7 @@ async function startServer(): Promise<void> {
   app.post('/api/community/posts', async (req, res) => {
     const member = await authenticateMember(req, dbState);
     if (!member) {
-      res.status(401).json({ error: 'Please sign in to publish in Modo Community.' });
+      res.status(401).json({ error: 'Please sign in to write in Modo Community.' });
       return;
     }
 
@@ -369,8 +403,8 @@ async function startServer(): Promise<void> {
     const cleanTitle = String(title || '').trim();
     const cleanBody = String(body || '').trim();
 
-    if (cleanTitle.length < 3 || cleanBody.length < 5) {
-      res.status(400).json({ error: 'Please write a title and message.' });
+    if (cleanBody.length < 2) {
+      res.status(400).json({ error: 'Please write a message before sending.' });
       return;
     }
 
@@ -384,7 +418,7 @@ async function startServer(): Promise<void> {
           : member.roleLabel || member.city || 'Community Member',
       cityTag: allowedCities.has(String(cityTag))
         ? (cityTag as 'nice' | 'milano' | 'general')
-        : 'general',
+        : 'nice',
       topic: allowedTopics.has(String(topic)) ? (topic as CommunityTopic) : 'tips',
       title: cleanTitle.slice(0, 140),
       body: cleanBody.slice(0, 2000),
@@ -723,6 +757,10 @@ async function startServer(): Promise<void> {
       bookings: sortedBookings,
       conflicts: detectConflicts(dbState),
       waitlist: dbState.waitlist,
+      users: (dbState.users || []).map(toPublicCommunityUser),
+      communityPosts: [...(dbState.communityPosts || [])].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      ),
       integrationStatus: {
         stripeConfigured: Boolean(stripeClient),
         stripeMode: stripeClient ? 'live_or_test_api' : 'sandbox_preview',
@@ -1036,6 +1074,50 @@ async function startServer(): Promise<void> {
       emailStatus,
     });
   });
+
+  app.delete('/api/host/community/users/:id', requireHostAuth, (req, res) => {
+    const users = dbState.users || [];
+    const before = users.length;
+    dbState.users = users.filter((u) => u.id !== req.params.id);
+    if (dbState.users.length === before) {
+      res.status(404).json({ error: 'Member not found.' });
+      return;
+    }
+    saveLocalDb(dbState);
+    res.json({ deleted: true });
+  });
+
+  app.delete('/api/host/community/posts/:id', requireHostAuth, (req, res) => {
+    const posts = dbState.communityPosts || [];
+    const before = posts.length;
+    dbState.communityPosts = posts.filter((p) => p.id !== req.params.id);
+    if (dbState.communityPosts.length === before) {
+      res.status(404).json({ error: 'Message not found.' });
+      return;
+    }
+    saveLocalDb(dbState);
+    res.json({ deleted: true });
+  });
+
+  app.delete(
+    '/api/host/community/posts/:postId/replies/:replyId',
+    requireHostAuth,
+    (req, res) => {
+      const post = (dbState.communityPosts || []).find((p) => p.id === req.params.postId);
+      if (!post) {
+        res.status(404).json({ error: 'Message not found.' });
+        return;
+      }
+      const before = post.replies.length;
+      post.replies = post.replies.filter((r) => r.id !== req.params.replyId);
+      if (post.replies.length === before) {
+        res.status(404).json({ error: 'Reply not found.' });
+        return;
+      }
+      saveLocalDb(dbState);
+      res.json({ deleted: true });
+    }
+  );
 
   app.delete('/api/host/bookings/:id', requireHostAuth, (req, res) => {
     const before = dbState.bookings.length;

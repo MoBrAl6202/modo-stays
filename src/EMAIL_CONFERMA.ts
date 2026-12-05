@@ -430,6 +430,232 @@ export interface SendConfirmationEmailResult {
   subject: string;
 }
 
+async function sendEmailViaConfiguredProvider(params: {
+  gmailWebhookUrl?: string;
+  gmailWebhookSecret?: string;
+  resendApiKey?: string;
+  fromEmail?: string;
+  recipient: string;
+  subject: string;
+  html: string;
+  text: string;
+  hostEmail?: string;
+  hostSubject?: string;
+  hostText?: string;
+}): Promise<SendConfirmationEmailResult> {
+  const { recipient, subject, html, text } = params;
+  const hostEmail = (params.hostEmail || '').trim();
+
+  // 1) METODO SENZA DOMINIO: Google Apps Script / Gmail (gratis, invia a chiunque)
+  const webhookUrl = (params.gmailWebhookUrl || '').trim();
+  if (webhookUrl) {
+    if (!webhookUrl.startsWith('https://')) {
+      return {
+        sent: false,
+        provider: 'gmail_webhook',
+        reason:
+          'L’URL GMAIL_WEBHOOK_URL non inizia con https:// — controlla il valore inserito su Cloudflare.',
+        recipient,
+        subject,
+      };
+    }
+
+    if (
+      webhookUrl.includes('script.google.com') &&
+      (webhookUrl.endsWith('/edit') ||
+        !webhookUrl.includes('/macros/s/') ||
+        !webhookUrl.includes('/exec'))
+    ) {
+      return {
+        sent: false,
+        provider: 'gmail_webhook',
+        reason:
+          'GMAIL_WEBHOOK_URL non è l’URL dell’App Web: deve contenere /macros/s/... e finire con /exec (non /edit).',
+        recipient,
+        subject,
+      };
+    }
+
+    try {
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          secret: (params.gmailWebhookSecret || '').trim(),
+          to: recipient,
+          subject,
+          html,
+          text,
+          senderName: 'Modo Stays',
+          replyTo: IMPOSTAZIONI_EMAIL.emailContatto,
+          hostEmail: hostEmail.includes('@') ? hostEmail : '',
+          hostSubject: params.hostSubject || '',
+          hostText: params.hostText || '',
+        }),
+      });
+
+      const rawText = await response.text();
+      let parsed: {
+        ok?: boolean;
+        error?: string;
+        hostNotified?: boolean;
+      } | null = null;
+      try {
+        parsed = JSON.parse(rawText) as {
+          ok?: boolean;
+          error?: string;
+          hostNotified?: boolean;
+        };
+      } catch {
+        parsed = null;
+      }
+
+      if (response.ok && parsed !== null && parsed.ok === true) {
+        return {
+          sent: true,
+          provider: 'gmail_webhook',
+          hostNotified: parsed.hostNotified ?? Boolean(hostEmail),
+          recipient,
+          subject,
+        };
+      }
+
+      let diagnosticReason = parsed?.error || '';
+      if (!diagnosticReason) {
+        if (
+          rawText.includes('accounts.google.com') ||
+          rawText.includes('ServiceLogin') ||
+          response.status === 401 ||
+          response.status === 403
+        ) {
+          diagnosticReason =
+            'Google Apps Script ha bloccato l’accesso: su script.google.com → Gestisci deployment imposta "Chi può accedere: Chiunque" (non "Solo io").';
+        } else if (rawText.includes('Script function not found: doPost')) {
+          diagnosticReason =
+            'Funzione doPost non trovata su Google Apps Script: incolla il codice della Sezione 7, salva e crea un Nuovo deployment.';
+        } else if (
+          rawText.includes('Authorization is required') ||
+          rawText.includes('autorizzazione')
+        ) {
+          diagnosticReason =
+            'Manca l’autorizzazione Gmail su Google Apps Script: autorizza lo script su script.google.com e crea un Nuovo deployment.';
+        } else if (rawText.trim().startsWith('<')) {
+          const titleMatch = rawText.match(/<title[^>]*>([^<]+)<\/title>/i);
+          const titleHint = titleMatch?.[1]?.trim();
+          diagnosticReason = `Risposta HTML inattesa da Google Apps Script (HTTP ${response.status}${
+            titleHint ? ` · ${titleHint}` : ''
+          }). Verifica che GMAIL_WEBHOOK_URL finisca con /exec e che "Chi può accedere" sia "Chiunque".`;
+        } else {
+          diagnosticReason = `Errore Gmail Webhook HTTP ${response.status}${
+            rawText ? `: ${rawText.slice(0, 140)}` : ''
+          }`;
+        }
+      }
+
+      return {
+        sent: false,
+        provider: 'gmail_webhook',
+        reason: diagnosticReason,
+        recipient,
+        subject,
+      };
+    } catch (err) {
+      return {
+        sent: false,
+        provider: 'gmail_webhook',
+        reason: err instanceof Error ? err.message : 'Errore connessione Gmail',
+        recipient,
+        subject,
+      };
+    }
+  }
+
+  // 2) METODO CON DOMINIO PROPRIO: Resend API
+  if (!params.resendApiKey) {
+    return {
+      sent: false,
+      provider: 'none',
+      reason: 'missing_api_key',
+      recipient,
+      subject,
+    };
+  }
+
+  const from =
+    (params.fromEmail || '').trim() || 'Modo Stays <onboarding@resend.dev>';
+  const apiKey = params.resendApiKey.trim();
+
+  let guestSent = false;
+  let guestReason: string | undefined;
+  let providerId: string | undefined;
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [recipient],
+        reply_to: IMPOSTAZIONI_EMAIL.emailContatto,
+        subject,
+        html,
+        text,
+      }),
+    });
+
+    const data = (await response.json()) as {
+      id?: string;
+      message?: string;
+      name?: string;
+    };
+
+    if (response.ok) {
+      guestSent = true;
+      providerId = data.id;
+    } else {
+      guestReason = data.message || data.name || `HTTP ${response.status}`;
+    }
+  } catch (err) {
+    guestReason = err instanceof Error ? err.message : 'Errore rete email';
+  }
+
+  let hostNotified = false;
+  if (hostEmail && hostEmail.includes('@') && params.hostSubject) {
+    try {
+      const hostRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [hostEmail],
+          reply_to: recipient,
+          subject: params.hostSubject,
+          text: params.hostText || '',
+        }),
+      });
+      hostNotified = hostRes.ok;
+    } catch {
+      hostNotified = false;
+    }
+  }
+
+  return {
+    sent: guestSent,
+    hostNotified,
+    provider: 'resend',
+    reason: guestReason,
+    providerId,
+    recipient,
+    subject,
+  };
+}
+
 export async function inviaEmailConfermaResend(params: {
   gmailWebhookUrl?: string;
   gmailWebhookSecret?: string;
@@ -484,210 +710,179 @@ export async function inviaEmailConfermaResend(params: {
     `Presentazione: ${booking.applicantBio || booking.notes || 'Nessuna'}`,
   ].join('\n');
 
-  // 1) METODO SENZA DOMINIO: Google Apps Script / Gmail (gratis, invia a chiunque)
-  const webhookUrl = (params.gmailWebhookUrl || '').trim();
-  if (webhookUrl) {
-    if (!webhookUrl.startsWith('https://')) {
-      return {
-        sent: false,
-        provider: 'gmail_webhook',
-        reason:
-          'L’URL GMAIL_WEBHOOK_URL non inizia con https:// — controlla il valore inserito su Cloudflare.',
-        recipient,
-        subject: generated.subject,
-      };
-    }
+  return sendEmailViaConfiguredProvider({
+    gmailWebhookUrl: params.gmailWebhookUrl,
+    gmailWebhookSecret: params.gmailWebhookSecret,
+    resendApiKey: params.resendApiKey,
+    fromEmail: params.fromEmail,
+    recipient,
+    subject: generated.subject,
+    html: generated.html,
+    text: generated.text,
+    hostEmail,
+    hostSubject,
+    hostText,
+  });
+}
 
-    if (
-      webhookUrl.includes('script.google.com') &&
-      (webhookUrl.endsWith('/edit') ||
-        !webhookUrl.includes('/macros/s/') ||
-        !webhookUrl.includes('/exec'))
-    ) {
-      return {
-        sent: false,
-        provider: 'gmail_webhook',
-        reason:
-          'GMAIL_WEBHOOK_URL non è l’URL dell’App Web: deve contenere /macros/s/... e finire con /exec (non /edit).',
-        recipient,
-        subject: generated.subject,
-      };
-    }
-
-    try {
-      const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          secret: (params.gmailWebhookSecret || '').trim(),
-          to: recipient,
-          subject: generated.subject,
-          html: generated.html,
-          text: generated.text,
-          senderName: 'Modo Stays',
-          replyTo: IMPOSTAZIONI_EMAIL.emailContatto,
-          hostEmail: hostEmail.includes('@') ? hostEmail : '',
-          hostSubject,
-          hostText,
-        }),
-      });
-
-      const rawText = await response.text();
-      let parsed: {
-        ok?: boolean;
-        error?: string;
-        hostNotified?: boolean;
-      } | null = null;
-      try {
-        parsed = JSON.parse(rawText) as {
-          ok?: boolean;
-          error?: string;
-          hostNotified?: boolean;
-        };
-      } catch {
-        parsed = null;
-      }
-
-      if (response.ok && parsed !== null && parsed.ok === true) {
-        return {
-          sent: true,
-          provider: 'gmail_webhook',
-          hostNotified: parsed.hostNotified ?? Boolean(hostEmail),
-          recipient,
-          subject: generated.subject,
-        };
-      }
-
-      let diagnosticReason = parsed?.error || '';
-      if (!diagnosticReason) {
-        if (
-          rawText.includes('accounts.google.com') ||
-          rawText.includes('ServiceLogin') ||
-          response.status === 401 ||
-          response.status === 403
-        ) {
-          diagnosticReason =
-            'Google Apps Script ha bloccato l’accesso: su script.google.com → Gestisci deployment imposta "Chi può accedere: Chiunque" (non "Solo io").';
-        } else if (rawText.includes('Script function not found: doPost')) {
-          diagnosticReason =
-            'Funzione doPost non trovata su Google Apps Script: incolla il codice della Sezione 7, salva e crea un Nuovo deployment.';
-        } else if (
-          rawText.includes('Authorization is required') ||
-          rawText.includes('autorizzazione')
-        ) {
-          diagnosticReason =
-            'Manca l’autorizzazione Gmail su Google Apps Script: autorizza lo script su script.google.com e crea un Nuovo deployment.';
-        } else if (rawText.trim().startsWith('<')) {
-          const titleMatch = rawText.match(/<title[^>]*>([^<]+)<\/title>/i);
-          const titleHint = titleMatch?.[1]?.trim();
-          diagnosticReason = `Risposta HTML inattesa da Google Apps Script (HTTP ${response.status}${
-            titleHint ? ` · ${titleHint}` : ''
-          }). Verifica che GMAIL_WEBHOOK_URL finisca con /exec e che "Chi può accedere" sia "Chiunque".`;
-        } else {
-          diagnosticReason = `Errore Gmail Webhook HTTP ${response.status}${
-            rawText ? `: ${rawText.slice(0, 140)}` : ''
-          }`;
-        }
-      }
-
-      return {
-        sent: false,
-        provider: 'gmail_webhook',
-        reason: diagnosticReason,
-        recipient,
-        subject: generated.subject,
-      };
-    } catch (err) {
-      return {
-        sent: false,
-        provider: 'gmail_webhook',
-        reason: err instanceof Error ? err.message : 'Errore connessione Gmail',
-        recipient,
-        subject: generated.subject,
-      };
-    }
+const AUTH_EMAIL_COPY: Record<
+  AppLanguage,
+  {
+    registerSubject: string;
+    loginSubject: string;
+    registerTitle: string;
+    loginTitle: string;
+    registerIntro: string;
+    loginIntro: string;
+    tipsTitle: string;
+    tipsBody: string;
+    signOff: string;
   }
+> = {
+  en: {
+    registerSubject: 'Modo Stays — Welcome & Account Confirmation',
+    loginSubject: 'Modo Stays — Sign-In Confirmation',
+    registerTitle: 'Welcome to Modo Stays',
+    loginTitle: 'Sign-In Confirmed',
+    registerIntro:
+      'Your Modo Stays account is now active. You can now join the Nice and Milan city chats in Modo Community and submit mid-to-long term booking requests (minimum 1 month).',
+    loginIntro:
+      'You have signed in to your Modo Stays account. You can participate in the Nice and Milan community chats and submit apartment stay requests.',
+    tipsTitle: 'What you can do now',
+    tipsBody:
+      'Check live monthly availability, ask questions in our Nice and Milan city chats, and submit your stay request whenever you are ready.',
+    signOff: 'Warm regards,\nThe Modo Stays Team',
+  },
+  fr: {
+    registerSubject: 'Modo Stays — Bienvenue & Confirmation de Compte',
+    loginSubject: 'Modo Stays — Confirmation de Connexion',
+    registerTitle: 'Bienvenue chez Modo Stays',
+    loginTitle: 'Connexion Confirmée',
+    registerIntro:
+      'Votre compte Modo Stays est actif. Vous pouvez dès maintenant participer aux chats de Nice et Milan dans Modo Community et envoyer des demandes de location (min. 1 mois).',
+    loginIntro:
+      'Votre connexion à Modo Stays est confirmée. Vous pouvez écrire dans les chats de Nice et Milan et gérer vos demandes de logement.',
+    tipsTitle: 'Vos prochaines étapes',
+    tipsBody:
+      'Consultez le calendrier mensuel en direct, échangez dans les chats par ville et envoyez votre candidature en quelques clics.',
+    signOff: 'À très bientôt,\nL’équipe Modo Stays',
+  },
+  it: {
+    registerSubject: 'Modo Stays — Benvenuto & Conferma Iscrizione',
+    loginSubject: 'Modo Stays — Conferma di Accesso',
+    registerTitle: 'Benvenuto in Modo Stays',
+    loginTitle: 'Accesso Confermato',
+    registerIntro:
+      'Il tuo account Modo Stays è attivo. Da ora puoi accedere alle chat di Nizza e Milano nella Modo Community e inviare richieste di affitto medio-lungo termine (minimo 1 mese).',
+    loginIntro:
+      'Ti confermiamo l’accesso al tuo account Modo Stays. Puoi partecipare alle chat di Nizza e Milano e inviare richieste di soggiorno.',
+    tipsTitle: 'Cosa puoi fare ora',
+    tipsBody:
+      'Controlla le date disponibili sul calendario, scrivi nelle chat cittadine di Nizza e Milano e invia la tua candidatura quando preferisci.',
+    signOff: 'A presto,\nIl team Modo Stays',
+  },
+};
 
-  // 2) METODO CON DOMINIO PROPRIO: Resend API
-  if (!params.resendApiKey) {
+export function generaEmailAccessoMember(params: {
+  name: string;
+  email: string;
+  eventType: 'register' | 'login';
+  lang?: AppLanguage;
+}): GeneratedEmail {
+  const lang: AppLanguage = params.lang === 'fr' || params.lang === 'it' ? params.lang : 'en';
+  const copy = AUTH_EMAIL_COPY[lang];
+  const isRegister = params.eventType === 'register';
+  const subject = isRegister ? copy.registerSubject : copy.loginSubject;
+  const heading = isRegister ? copy.registerTitle : copy.loginTitle;
+  const intro = isRegister ? copy.registerIntro : copy.loginIntro;
+  const safeName = escapeHtml(params.name || 'Member');
+  const safeEmail = escapeHtml(params.email);
+  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
+  const html = `<!doctype html>
+<html lang="${lang}">
+<head><meta charset="UTF-8" /><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:0;background-color:#FAF9F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1A17;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FAF9F6;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="580" cellspacing="0" cellpadding="0" style="max-width:580px;width:100%;background-color:#FFFFFF;border:1px solid #E6E2DA;">
+          <tr>
+            <td style="padding:24px 28px;border-bottom:1px solid #E6E2DA;">
+              <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#1C1A17;">Modo Stays</div>
+              <div style="font-size:12px;color:#666158;margin-top:4px;">${escapeHtml(IMPOSTAZIONI_EMAIL.visionFooter)}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 12px 0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:500;color:#1C1A17;">${escapeHtml(heading)}, ${safeName}</h1>
+              <p style="margin:0 0 18px 0;font-size:14px;line-height:1.65;color:#4B4740;">${escapeHtml(intro)}</p>
+              <div style="padding:14px 16px;background-color:#F3F1EC;border:1px solid #E6E2DA;font-size:12px;color:#3D3A34;margin-bottom:18px;">
+                <div><strong>Email:</strong> ${safeEmail}</div>
+                <div style="margin-top:4px;"><strong>Time:</strong> ${escapeHtml(timestamp)}</div>
+              </div>
+              <div style="padding:14px 16px;border-left:3px solid #2C3E35;background-color:#FAF9F6;font-size:13px;line-height:1.6;color:#3D3A34;">
+                <strong style="color:#1C1A17;">${escapeHtml(copy.tipsTitle)}</strong>
+                <p style="margin:6px 0 0 0;">${escapeHtml(copy.tipsBody)}</p>
+              </div>
+              <p style="margin:20px 0 0 0;font-size:13px;line-height:1.6;color:#1C1A17;white-space:pre-line;">${escapeHtml(copy.signOff)}</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `${heading}, ${params.name}\n\n${intro}\n\nEmail: ${params.email}\nTime: ${timestamp}\n\n${copy.tipsTitle}: ${copy.tipsBody}\n\n${copy.signOff}`;
+  return { subject, html, text };
+}
+
+export async function inviaEmailAccessoMember(params: {
+  gmailWebhookUrl?: string;
+  gmailWebhookSecret?: string;
+  resendApiKey?: string;
+  fromEmail?: string;
+  hostNotificationEmail?: string;
+  name: string;
+  email: string;
+  eventType: 'register' | 'login';
+  lang?: AppLanguage;
+}): Promise<SendConfirmationEmailResult> {
+  const recipient = (params.email || '').trim();
+  const generated = generaEmailAccessoMember({
+    name: params.name,
+    email: recipient,
+    eventType: params.eventType,
+    lang: params.lang,
+  });
+
+  if (!recipient) {
     return {
       sent: false,
-      reason: 'missing_api_key',
-      recipient,
+      provider: 'none',
+      reason: 'missing_member_email',
       subject: generated.subject,
     };
   }
 
-  const from =
-    (params.fromEmail || '').trim() || 'Modo Stays <onboarding@resend.dev>';
-  const apiKey = params.resendApiKey.trim();
+  const hostEmail =
+    params.eventType === 'register'
+      ? (params.hostNotificationEmail || IMPOSTAZIONI_EMAIL.emailNotificaHost || '').trim()
+      : '';
 
-  let guestSent = false;
-  let guestReason: string | undefined;
-  let providerId: string | undefined;
-
-  try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from,
-        to: [recipient],
-        reply_to: IMPOSTAZIONI_EMAIL.emailContatto,
-        subject: generated.subject,
-        html: generated.html,
-        text: generated.text,
-      }),
-    });
-
-    const data = (await response.json()) as {
-      id?: string;
-      message?: string;
-      name?: string;
-    };
-
-    if (response.ok) {
-      guestSent = true;
-      providerId = data.id;
-    } else {
-      guestReason = data.message || data.name || `HTTP ${response.status}`;
-    }
-  } catch (err) {
-    guestReason = err instanceof Error ? err.message : 'Errore rete email';
-  }
-
-  let hostNotified = false;
-  if (hostEmail && hostEmail.includes('@')) {
-    try {
-      const hostRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from,
-          to: [hostEmail],
-          reply_to: recipient,
-          subject: hostSubject,
-          text: hostText,
-        }),
-      });
-      hostNotified = hostRes.ok;
-    } catch {
-      hostNotified = false;
-    }
-  }
-
-  return {
-    sent: guestSent,
-    hostNotified,
-    reason: guestReason,
-    providerId,
+  return sendEmailViaConfiguredProvider({
+    gmailWebhookUrl: params.gmailWebhookUrl,
+    gmailWebhookSecret: params.gmailWebhookSecret,
+    resendApiKey: params.resendApiKey,
+    fromEmail: params.fromEmail,
     recipient,
     subject: generated.subject,
-  };
+    html: generated.html,
+    text: generated.text,
+    hostEmail,
+    hostSubject: `[Modo Stays] Nuovo iscritto Community: ${params.name}`,
+    hostText: `Nuova registrazione su Modo Stays Community:\nNome: ${params.name}\nEmail: ${recipient}`,
+  });
 }

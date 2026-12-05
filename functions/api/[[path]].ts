@@ -29,6 +29,7 @@ import {
 import { BRAND_INFO } from '../../src/CONTENUTI_ALLOGGI.ts';
 import {
   IMPOSTAZIONI_EMAIL,
+  inviaEmailAccessoMember,
   inviaEmailConfermaResend,
 } from '../../src/EMAIL_CONFERMA.ts';
 import type {
@@ -302,11 +303,16 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
       city?: string;
       roleLabel?: string;
       bio?: string;
+      preferredLanguage?: AppLanguage;
     };
 
     const cleanName = String(body.name || '').trim();
     const cleanEmail = String(body.email || '').trim().toLowerCase();
     const cleanPassword = String(body.password || '');
+    const lang: AppLanguage =
+      body.preferredLanguage === 'fr' || body.preferredLanguage === 'it'
+        ? body.preferredLanguage
+        : 'en';
 
     if (cleanName.length < 2) {
       return jsonResponse({ error: 'Please enter your full name.' }, 400);
@@ -337,7 +343,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
       email: cleanEmail,
       passwordHash,
       city: String(body.city || '').trim().slice(0, 80),
-      roleLabel: String(body.roleLabel || 'Relocating Member').trim().slice(0, 80),
+      roleLabel: String(body.roleLabel || 'Community Member').trim().slice(0, 80),
       bio: String(body.bio || '').trim().slice(0, 400),
       createdAt: new Date().toISOString(),
     };
@@ -346,16 +352,36 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     await saveState(env, state);
 
     const token = await createMemberToken(newUser, await getSigningKey(state, env));
-    return jsonResponse({ token, user: toPublicCommunityUser(newUser) }, 201);
+    const emailStatus = await inviaEmailAccessoMember({
+      gmailWebhookUrl: env.GMAIL_WEBHOOK_URL,
+      gmailWebhookSecret: env.GMAIL_WEBHOOK_SECRET,
+      resendApiKey: env.RESEND_API_KEY,
+      fromEmail: env.EMAIL_FROM,
+      hostNotificationEmail: env.HOST_NOTIFICATION_EMAIL,
+      name: newUser.name,
+      email: newUser.email,
+      eventType: 'register',
+      lang,
+    });
+
+    return jsonResponse(
+      { token, user: toPublicCommunityUser(newUser), emailStatus },
+      201
+    );
   }
 
   if (pathname === '/api/auth/login' && method === 'POST') {
     const body = (await request.json().catch(() => ({}))) as {
       email?: string;
       password?: string;
+      preferredLanguage?: AppLanguage;
     };
     const cleanEmail = String(body.email || '').trim().toLowerCase();
     const cleanPassword = String(body.password || '');
+    const lang: AppLanguage =
+      body.preferredLanguage === 'fr' || body.preferredLanguage === 'it'
+        ? body.preferredLanguage
+        : 'en';
 
     if (!isValidEmail(cleanEmail) || !cleanPassword) {
       return jsonResponse({ error: 'Enter your email and password.' }, 400);
@@ -370,7 +396,23 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     }
 
     const token = await createMemberToken(found, await getSigningKey(state, env));
-    return jsonResponse({ token, user: toPublicCommunityUser(found) });
+    const emailStatus = await inviaEmailAccessoMember({
+      gmailWebhookUrl: env.GMAIL_WEBHOOK_URL,
+      gmailWebhookSecret: env.GMAIL_WEBHOOK_SECRET,
+      resendApiKey: env.RESEND_API_KEY,
+      fromEmail: env.EMAIL_FROM,
+      hostNotificationEmail: env.HOST_NOTIFICATION_EMAIL,
+      name: found.name,
+      email: found.email,
+      eventType: 'login',
+      lang,
+    });
+
+    return jsonResponse({
+      token,
+      user: toPublicCommunityUser(found),
+      emailStatus,
+    });
   }
 
   if (pathname === '/api/auth/me' && method === 'GET') {
@@ -399,7 +441,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     const member = await authenticateMember(request, state, env);
     if (!member) {
       return jsonResponse(
-        { error: 'Please sign in to publish in Modo Community.' },
+        { error: 'Please sign in to write in Modo Community.' },
         401
       );
     }
@@ -416,8 +458,8 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     const cleanTitle = String(body.title || '').trim();
     const cleanBody = String(body.body || '').trim();
 
-    if (cleanTitle.length < 3 || cleanBody.length < 5) {
-      return jsonResponse({ error: 'Please write a title and message.' }, 400);
+    if (cleanBody.length < 2) {
+      return jsonResponse({ error: 'Please write a message before sending.' }, 400);
     }
 
     const newPost: CommunityPost = {
@@ -430,7 +472,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
           : member.roleLabel || member.city || 'Community Member',
       cityTag: allowedCities.has(String(body.cityTag))
         ? (body.cityTag as 'nice' | 'milano' | 'general')
-        : 'general',
+        : 'nice',
       topic: allowedTopics.has(String(body.topic))
         ? (body.topic as CommunityTopic)
         : 'tips',
@@ -785,6 +827,10 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         bookings: sortedBookings,
         conflicts: detectConflicts(state),
         waitlist: state.waitlist,
+        users: (state.users || []).map(toPublicCommunityUser),
+        communityPosts: [...(state.communityPosts || [])].sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt)
+        ),
         integrationStatus: {
           stripeConfigured: Boolean(env.STRIPE_SECRET_KEY),
           stripeMode: env.STRIPE_SECRET_KEY ? 'live_or_test_api' : 'sandbox_preview',
@@ -1100,6 +1146,54 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         ),
         emailStatus,
       });
+    }
+
+    const deleteHostUserMatch = pathname.match(/^\/api\/host\/community\/users\/([^/]+)$/);
+    if (deleteHostUserMatch && method === 'DELETE') {
+      const id = decodeURIComponent(deleteHostUserMatch[1]);
+      const state = await loadState(env);
+      const users = state.users || [];
+      const before = users.length;
+      state.users = users.filter((u) => u.id !== id);
+      if (state.users.length === before) {
+        return jsonResponse({ error: 'Member not found.' }, 404);
+      }
+      await saveState(env, state);
+      return jsonResponse({ deleted: true });
+    }
+
+    const deleteHostPostMatch = pathname.match(/^\/api\/host\/community\/posts\/([^/]+)$/);
+    if (deleteHostPostMatch && method === 'DELETE') {
+      const id = decodeURIComponent(deleteHostPostMatch[1]);
+      const state = await loadState(env);
+      const posts = state.communityPosts || [];
+      const before = posts.length;
+      state.communityPosts = posts.filter((p) => p.id !== id);
+      if (state.communityPosts.length === before) {
+        return jsonResponse({ error: 'Message not found.' }, 404);
+      }
+      await saveState(env, state);
+      return jsonResponse({ deleted: true });
+    }
+
+    const deleteHostReplyMatch = pathname.match(
+      /^\/api\/host\/community\/posts\/([^/]+)\/replies\/([^/]+)$/
+    );
+    if (deleteHostReplyMatch && method === 'DELETE') {
+      const postId = decodeURIComponent(deleteHostReplyMatch[1]);
+      const replyId = decodeURIComponent(deleteHostReplyMatch[2]);
+      const state = await loadState(env);
+      const post = (state.communityPosts || []).find((p) => p.id === postId);
+      if (!post) {
+        return jsonResponse({ error: 'Message not found.' }, 404);
+      }
+      const before = post.replies.length;
+      post.replies = post.replies.filter((r) => r.id !== replyId);
+      if (post.replies.length === before) {
+        return jsonResponse({ error: 'Reply not found.' }, 404);
+      }
+      await saveState(env, state);
+      return jsonResponse({ deleted: true });
     }
 
     const deleteBookingMatch = pathname.match(/^\/api\/host\/bookings\/([^/]+)$/);

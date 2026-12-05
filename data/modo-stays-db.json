@@ -415,37 +415,40 @@
   "users": [],
   "communityPosts": [
     {
-      "id": "POST-SEED-1",
+      "id": "POST-SEED-NICE-1",
       "authorId": "modo-team",
       "authorName": "Modo Stays Team",
-      "authorRole": "Community Host · Nice & Milan",
-      "cityTag": "general",
+      "authorRole": "Host · Nice",
+      "cityTag": "nice",
       "topic": "tips",
-      "title": "Welcome to Modo Community — introduce yourself!",
-      "body": "Moving to Nice or planning ahead for Milan? Use this space to ask about neighborhoods, tram passes, coworking cafés, French/Italian admin steps, or meet other Modo Stays residents relocating for work or study.",
-      "replies": [
-        {
-          "id": "REP-SEED-1",
-          "authorId": "modo-team",
-          "authorName": "Modo Stays Team",
-          "authorRole": "Community Host",
-          "body": "Tip for Boulevard Carlone arrivals: Tram Line 2 (Magnan stop) connects straight to Nice Airport Terminal 1 & 2 and Jean Médecin in minutes.",
-          "createdAt": "2026-11-15T10:30:00.000Z"
-        }
-      ],
+      "title": "",
+      "body": "Welcome to the Nice community chat! Ask about Boulevard Carlone, Tram Line 2 to the airport, coworking cafés or meet other residents.",
+      "replies": [],
       "createdAt": "2026-11-15T10:00:00.000Z"
     },
     {
-      "id": "POST-SEED-2",
+      "id": "POST-SEED-NICE-2",
       "authorId": "modo-member-camille",
       "authorName": "Camille Laurent",
       "authorRole": "Product Designer · Remote in Nice",
       "cityTag": "nice",
       "topic": "work",
-      "title": "Fiber Wi-Fi & morning spots around Carlone / Magnan",
-      "body": "Stayed 2 months working remotely on EST hours—the building is super quiet for calls, and Boulangerie Carlone two streets down is great before morning standups. Happy to share grocery and gym recommendations!",
+      "title": "",
+      "body": "Stayed 2 months working remotely on EST hours—fiber Wi-Fi in the apartment is super reliable for calls, and Boulangerie Carlone two streets down is great in the morning.",
       "replies": [],
       "createdAt": "2026-11-22T15:20:00.000Z"
+    },
+    {
+      "id": "POST-SEED-MILAN-1",
+      "authorId": "modo-team",
+      "authorName": "Modo Stays Team",
+      "authorRole": "Host · Milan",
+      "cityTag": "milano",
+      "topic": "tips",
+      "title": "",
+      "body": "Welcome to the Milan chat! Residenza Beatrice (Viale Beatrice d'Este, 7 — Porta Romana / Bocconi area) opens in August 2027. Introduce yourself or share Milan tips here.",
+      "replies": [],
+      "createdAt": "2026-11-25T11:00:00.000Z"
     }
   ]
 }

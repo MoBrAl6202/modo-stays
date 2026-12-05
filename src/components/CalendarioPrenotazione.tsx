@@ -264,8 +264,9 @@ export function CalendarioPrenotazione({
               password: authPassword,
               city: authCity,
               roleLabel: authRole,
+              preferredLanguage: lang,
             }
-          : { email: authEmail, password: authPassword };
+          : { email: authEmail, password: authPassword, preferredLanguage: lang };
 
       const res = await fetch(endpoint, {
         method: 'POST',
