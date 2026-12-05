@@ -6,6 +6,9 @@ import {
 import type {
   BookingConflict,
   BookingRecord,
+  CommunityPost,
+  CommunityUser,
+  PublicCommunityUser,
   Suite,
   SuiteLocation,
   WaitlistEntry,
@@ -19,6 +22,9 @@ export interface DatabaseState {
   suites: Suite[];
   bookings: BookingRecord[];
   waitlist: WaitlistEntry[];
+  users?: CommunityUser[];
+  communityPosts?: CommunityPost[];
+  sessionSigningKey?: string;
   mapEmbedUrl?: string;
 }
 
@@ -49,6 +55,11 @@ export interface SuiteUpdatePatch {
   subtitle?: string;
   status?: 'open' | 'development';
   openingDateLabel?: string;
+  monthlyPriceEur?: number;
+  monthlyRentBaseEur?: number;
+  billsAmountEur?: number;
+  depositMonths?: number;
+  minStayMonths?: number;
   pricePerNight?: number;
   cleaningFee?: number;
   cityTaxPerNight?: number;
@@ -63,55 +74,71 @@ export interface SuiteUpdatePatch {
   houseRules?: string[];
 }
 
+export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
+  {
+    id: 'POST-SEED-1',
+    authorId: 'modo-team',
+    authorName: 'Modo Stays Team',
+    authorRole: 'Community Host · Nice & Milan',
+    cityTag: 'general',
+    topic: 'tips',
+    title: 'Welcome to Modo Community — introduce yourself!',
+    body: 'Moving to Nice or planning ahead for Milan? Use this space to ask about neighborhoods, tram passes, coworking cafés, French/Italian admin steps, or meet other Modo Stays residents relocating for work or study.',
+    replies: [
+      {
+        id: 'REP-SEED-1',
+        authorId: 'modo-team',
+        authorName: 'Modo Stays Team',
+        authorRole: 'Community Host',
+        body: 'Tip for Boulevard Carlone arrivals: Tram Line 2 (Magnan stop) connects straight to Nice Airport Terminal 1 & 2 and Jean Médecin in minutes.',
+        createdAt: '2026-11-15T10:30:00.000Z',
+      },
+    ],
+    createdAt: '2026-11-15T10:00:00.000Z',
+  },
+  {
+    id: 'POST-SEED-2',
+    authorId: 'modo-member-camille',
+    authorName: 'Camille Laurent',
+    authorRole: 'Product Designer · Remote in Nice',
+    cityTag: 'nice',
+    topic: 'work',
+    title: 'Fiber Wi-Fi & morning spots around Carlone / Magnan',
+    body: 'Stayed 2 months working remotely on EST hours—the building is super quiet for calls, and Boulangerie Carlone two streets down is great before morning standups. Happy to share grocery and gym recommendations!',
+    replies: [],
+    createdAt: '2026-11-22T15:20:00.000Z',
+  },
+];
+
+export function generateRandomHexKey(byteLength = 32): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export function createSeedState(): DatabaseState {
   return {
     locations: structuredClone(DESTINAZIONI_INIZIALI),
     suites: structuredClone(ALLOGGI_INIZIALI),
     mapEmbedUrl: BRAND_INFO.mappaMyMapsUrl,
+    sessionSigningKey: generateRandomHexKey(32),
+    users: [],
+    communityPosts: structuredClone(SEED_COMMUNITY_POSTS),
     bookings: [
       {
         id: 'MS-2026-101',
         suiteId: 'carlone-lumiere',
-        channel: 'airbnb',
+        channel: 'manual',
         checkIn: '2026-11-18',
         checkOut: '2026-11-22',
-        guestName: 'Claire Moreau',
-        guestsCount: 2,
+        guestName: 'Host Preparation Block',
+        guestsCount: 0,
         totalAmountEur: 0,
-        paymentStatus: 'external',
-        externalUid: 'airbnb-hm882910@airbnb.com',
-        notes: 'Importata dal feed .ics Airbnb (Reserved)',
+        paymentStatus: 'blocked',
+        notes: 'Initial apartment preparation & photography block',
         createdAt: '2026-11-10T09:15:00.000Z',
-      },
-      {
-        id: 'MS-2026-102',
-        suiteId: 'carlone-lumiere',
-        channel: 'booking',
-        checkIn: '2026-11-26',
-        checkOut: '2026-11-29',
-        guestName: 'Lukas Weber',
-        guestsCount: 2,
-        totalAmountEur: 0,
-        paymentStatus: 'external',
-        externalUid: 'booking-449102883@booking.com',
-        notes: 'Importata dal feed .ics Booking.com',
-        createdAt: '2026-11-11T14:30:00.000Z',
-      },
-      {
-        id: 'MS-2026-103',
-        suiteId: 'carlone-lumiere',
-        channel: 'direct',
-        checkIn: '2026-12-04',
-        checkOut: '2026-12-08',
-        guestName: 'Giulia Ferretti',
-        guestEmail: 'giulia.ferretti@example.it',
-        guestPhone: '+39 347 555 0192',
-        guestsCount: 2,
-        totalAmountEur: 1041,
-        paymentStatus: 'paid',
-        stripeSessionId: 'cs_test_modo_stays_demo_103',
-        notes: 'Prenotazione diretta dal sito con pagamento carta Stripe',
-        createdAt: '2026-11-12T17:05:00.000Z',
       },
     ],
     waitlist: [],
@@ -123,14 +150,42 @@ export function reconcileCatalogState(state: DatabaseState): boolean {
   const allowedSuiteIds = new Set(ALLOGGI_INIZIALI.map((s) => s.id));
   let mutated = false;
 
+  if (!state.sessionSigningKey) {
+    state.sessionSigningKey = generateRandomHexKey(32);
+    mutated = true;
+  }
+  if (!Array.isArray(state.users)) {
+    state.users = [];
+    mutated = true;
+  }
+  if (!Array.isArray(state.communityPosts)) {
+    state.communityPosts = structuredClone(SEED_COMMUNITY_POSTS);
+    mutated = true;
+  }
+
   const nextLocations = state.locations.filter((l) => allowedLocationIds.has(l.id));
   if (nextLocations.length !== state.locations.length) {
     state.locations = nextLocations;
     mutated = true;
   }
   for (const seedLoc of DESTINAZIONI_INIZIALI) {
-    if (!state.locations.some((l) => l.id === seedLoc.id)) {
+    const existing = state.locations.find((l) => l.id === seedLoc.id);
+    if (!existing) {
       state.locations.push(structuredClone(seedLoc));
+      mutated = true;
+    } else if (!existing.headlineTranslations) {
+      // Merge multilingual fields onto existing persisted records
+      existing.cityTranslations = seedLoc.cityTranslations;
+      existing.countryTranslations = seedLoc.countryTranslations;
+      existing.regionLabelTranslations = seedLoc.regionLabelTranslations;
+      existing.statusLabelTranslations = seedLoc.statusLabelTranslations;
+      existing.openingEstimateTranslations = seedLoc.openingEstimateTranslations;
+      existing.headline = seedLoc.headline;
+      existing.headlineTranslations = seedLoc.headlineTranslations;
+      existing.story = seedLoc.story;
+      existing.storyTranslations = seedLoc.storyTranslations;
+      existing.neighborhoodHighlights = seedLoc.neighborhoodHighlights;
+      existing.neighborhoodHighlightsTranslations = seedLoc.neighborhoodHighlightsTranslations;
       mutated = true;
     }
   }
@@ -141,8 +196,32 @@ export function reconcileCatalogState(state: DatabaseState): boolean {
     mutated = true;
   }
   for (const seedSuite of ALLOGGI_INIZIALI) {
-    if (!state.suites.some((s) => s.id === seedSuite.id)) {
+    const existing = state.suites.find((s) => s.id === seedSuite.id);
+    if (!existing) {
       state.suites.push(structuredClone(seedSuite));
+      mutated = true;
+    } else if (typeof existing.monthlyPriceEur !== 'number') {
+      // Migrate legacy nightly-only record to mid-to-long term monthly defaults while keeping ICS links
+      existing.monthlyPriceEur = seedSuite.monthlyPriceEur;
+      existing.monthlyRentBaseEur = seedSuite.monthlyRentBaseEur;
+      existing.billsAmountEur = seedSuite.billsAmountEur;
+      existing.depositMonths = seedSuite.depositMonths;
+      existing.minStayMonths = seedSuite.minStayMonths;
+      existing.pricePerNight = seedSuite.monthlyPriceEur;
+      existing.cleaningFee = 0;
+      existing.cityTaxPerNight = 0;
+      existing.subtitle = seedSuite.subtitle;
+      existing.subtitleTranslations = seedSuite.subtitleTranslations;
+      existing.openingDateTranslations = seedSuite.openingDateTranslations;
+      existing.floorTranslations = seedSuite.floorTranslations;
+      existing.description = seedSuite.description;
+      existing.descriptionTranslations = seedSuite.descriptionTranslations;
+      existing.designNotes = seedSuite.designNotes;
+      existing.designNotesTranslations = seedSuite.designNotesTranslations;
+      existing.amenities = seedSuite.amenities;
+      existing.amenitiesTranslations = seedSuite.amenitiesTranslations;
+      existing.houseRules = seedSuite.houseRules;
+      existing.houseRulesTranslations = seedSuite.houseRulesTranslations;
       mutated = true;
     }
   }
@@ -161,6 +240,9 @@ export function reconcileCatalogState(state: DatabaseState): boolean {
       state.waitlist = nextWaitlist;
       mutated = true;
     }
+  } else {
+    state.waitlist = [];
+    mutated = true;
   }
 
   return mutated;
@@ -187,7 +269,29 @@ export function applySuitePatch(suite: Suite, patch: SuiteUpdatePatch): Suite {
   if (typeof patch.openingDateLabel === 'string') {
     suite.openingDateLabel = patch.openingDateLabel.trim();
   }
-  if (typeof patch.pricePerNight === 'number' && patch.pricePerNight >= 0) {
+  if (typeof patch.monthlyRentBaseEur === 'number' && patch.monthlyRentBaseEur >= 0) {
+    suite.monthlyRentBaseEur = Math.round(patch.monthlyRentBaseEur);
+  }
+  if (typeof patch.billsAmountEur === 'number' && patch.billsAmountEur >= 0) {
+    suite.billsAmountEur = Math.round(patch.billsAmountEur);
+  }
+  if (typeof patch.monthlyPriceEur === 'number' && patch.monthlyPriceEur >= 0) {
+    suite.monthlyPriceEur = Math.round(patch.monthlyPriceEur);
+    suite.pricePerNight = suite.monthlyPriceEur;
+  } else if (
+    typeof patch.monthlyRentBaseEur === 'number' ||
+    typeof patch.billsAmountEur === 'number'
+  ) {
+    suite.monthlyPriceEur = (suite.monthlyRentBaseEur || 0) + (suite.billsAmountEur || 0);
+    suite.pricePerNight = suite.monthlyPriceEur;
+  }
+  if (typeof patch.depositMonths === 'number' && patch.depositMonths >= 0) {
+    suite.depositMonths = Math.max(0, Math.round(patch.depositMonths));
+  }
+  if (typeof patch.minStayMonths === 'number' && patch.minStayMonths >= 1) {
+    suite.minStayMonths = Math.max(1, Math.round(patch.minStayMonths));
+  }
+  if (typeof patch.pricePerNight === 'number' && patch.pricePerNight >= 0 && typeof patch.monthlyPriceEur !== 'number') {
     suite.pricePerNight = Math.round(patch.pricePerNight);
   }
   if (typeof patch.cleaningFee === 'number' && patch.cleaningFee >= 0) {
@@ -226,6 +330,18 @@ export function applySuitePatch(suite: Suite, patch: SuiteUpdatePatch): Suite {
   return suite;
 }
 
+export function isCalendarBlockingBooking(booking: BookingRecord): boolean {
+  return (
+    booking.paymentStatus === 'paid' ||
+    booking.paymentStatus === 'external' ||
+    booking.paymentStatus === 'blocked'
+  );
+}
+
+/**
+ * Controlla sovrapposizioni solo contro prenotazioni approvate/bloccate.
+ * Le richieste ('requested' / 'pending') NON bloccano il calendario.
+ */
 export function hasDateOverlap(
   state: DatabaseState,
   suiteId: string,
@@ -233,7 +349,11 @@ export function hasDateOverlap(
   checkOut: string
 ): boolean {
   return state.bookings.some(
-    (b) => b.suiteId === suiteId && b.checkIn < checkOut && b.checkOut > checkIn
+    (b) =>
+      b.suiteId === suiteId &&
+      isCalendarBlockingBooking(b) &&
+      b.checkIn < checkOut &&
+      b.checkOut > checkIn
   );
 }
 
@@ -241,7 +361,7 @@ export function detectConflicts(state: DatabaseState): BookingConflict[] {
   const conflicts: BookingConflict[] = [];
   for (const suite of state.suites) {
     const list = state.bookings
-      .filter((b) => b.suiteId === suite.id)
+      .filter((b) => b.suiteId === suite.id && isCalendarBlockingBooking(b))
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
     for (let i = 0; i < list.length; i += 1) {
       for (let j = i + 1; j < list.length; j += 1) {
@@ -267,6 +387,221 @@ export function diffNights(checkIn: string, checkOut: string): number {
   const end = Date.parse(`${checkOut}T00:00:00Z`);
   if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0;
   return Math.round((end - start) / (1000 * 60 * 60 * 24));
+}
+
+export function isAtLeastOneMonth(checkIn: string, checkOut: string): boolean {
+  return diffNights(checkIn, checkOut) >= 28;
+}
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+export function isSafeIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+}
+
+export function toPublicCommunityUser(user: CommunityUser): PublicCommunityUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    city: user.city,
+    roleLabel: user.roleLabel,
+    bio: user.bio,
+    createdAt: user.createdAt,
+  };
+}
+
+// ============================================================================
+// SICUREZZA WEB CRYPTO (COMPATIBILE NODE 22 + CLOUDFLARE WORKERS)
+// ============================================================================
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+  const clean = hex.trim();
+  const out = new Uint8Array(new ArrayBuffer(clean.length / 2));
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+function toBase64Url(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(b64url: string): string | null {
+  try {
+    const padded = b64url.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (padded.length % 4)) % 4;
+    const binary = atob(padded + '='.repeat(padLen));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derived = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: 100_000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return `pbkdf2$${bytesToHex(salt)}$${bytesToHex(new Uint8Array(derived))}`;
+}
+
+export async function verifyPassword(
+  password: string,
+  storedHash: string
+): Promise<boolean> {
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'pbkdf2') return false;
+  const [, saltHex, expectedHex] = parts;
+  if (!saltHex || !expectedHex || expectedHex.length % 2 !== 0) return false;
+
+  const salt = hexToBytes(saltHex);
+  const expected = hexToBytes(expectedHex);
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derived = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt,
+      iterations: 100_000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return constantTimeEqual(new Uint8Array(derived), expected);
+}
+
+export interface MemberTokenPayload {
+  sub: string;
+  email: string;
+  name: string;
+  exp: number;
+}
+
+export async function createMemberToken(
+  user: CommunityUser,
+  signingKey: string,
+  ttlSeconds = 60 * 60 * 24 * 7
+): Promise<string> {
+  const payload: MemberTokenPayload = {
+    sub: user.id,
+    email: user.email,
+    name: user.name,
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  };
+  const encodedPayload = toBase64Url(JSON.stringify(payload));
+  const hmacKey = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(signingKey),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign(
+    'HMAC',
+    hmacKey,
+    new TextEncoder().encode(encodedPayload)
+  );
+  return `${encodedPayload}.${bytesToBase64Url(new Uint8Array(sig))}`;
+}
+
+export async function verifyMemberToken(
+  token: string,
+  signingKey: string
+): Promise<MemberTokenPayload | null> {
+  if (!token || !signingKey) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, encodedSig] = parts;
+  if (!encodedPayload || !encodedSig) return null;
+
+  const hmacKey = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(signingKey),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const expectedSig = new Uint8Array(
+    await crypto.subtle.sign(
+      'HMAC',
+      hmacKey,
+      new TextEncoder().encode(encodedPayload)
+    )
+  );
+  const expectedEncodedSig = bytesToBase64Url(expectedSig);
+
+  const a = new TextEncoder().encode(encodedSig);
+  const b = new TextEncoder().encode(expectedEncodedSig);
+  if (!constantTimeEqual(a, b)) return null;
+
+  const jsonStr = fromBase64Url(encodedPayload);
+  if (!jsonStr) return null;
+  try {
+    const parsed = JSON.parse(jsonStr) as MemberTokenPayload;
+    if (!parsed.sub || !parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 // ============================================================================
@@ -346,7 +681,7 @@ export function parseIcsFeed(rawIcs: string): ParsedIcsEvent[] {
         const resolvedEnd = dtEnd && dtEnd > dtStart ? dtEnd : addOneDay(dtStart);
         events.push({
           uid: uid || `${dtStart}_${resolvedEnd}_${events.length}`,
-          summary: summary || 'Prenotazione esterna',
+          summary: summary || 'External Booking',
           description,
           checkIn: dtStart,
           checkOut: resolvedEnd,
@@ -406,17 +741,17 @@ export function generateSuiteIcsFeed(suite: Suite, bookings: BookingRecord[]): s
     (b) =>
       b.suiteId === suite.id &&
       (b.channel === 'direct' || b.channel === 'manual') &&
-      b.paymentStatus !== 'pending'
+      (b.paymentStatus === 'paid' || b.paymentStatus === 'blocked')
   );
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Modo Stays//Channel Sync//IT',
+    'PRODID:-//Modo Stays//Channel Sync//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(`Modo Stays - ${suite.name}`)}`,
-    'X-WR-TIMEZONE:Europe/Rome',
+    'X-WR-TIMEZONE:Europe/Paris',
   ];
 
   const nowStamp = toIcsTimestamp(new Date().toISOString());
@@ -424,13 +759,13 @@ export function generateSuiteIcsFeed(suite: Suite, bookings: BookingRecord[]): s
   for (const booking of exportable) {
     const summaryLabel =
       booking.channel === 'manual'
-        ? 'Modo Stays - Non disponibile (Blocco Host)'
-        : `Modo Stays - Riservato (${booking.id})`;
+        ? 'Modo Stays - Unavailable (Host Block)'
+        : `Modo Stays - Reserved (${booking.id})`;
 
     const descriptionText =
       booking.channel === 'manual'
-        ? 'Blocco calendario inserito dal proprietario su Modo Stays.'
-        : `Prenotazione diretta confermata su Modo Stays (${booking.checkIn} -> ${booking.checkOut}).`;
+        ? 'Calendar block managed manually by Modo Stays Host.'
+        : `Confirmed Modo Stays lease (${booking.checkIn} -> ${booking.checkOut}).`;
 
     lines.push(
       'BEGIN:VEVENT',
@@ -507,21 +842,21 @@ export function replaceChannelBookingsInState(
       checkOut: ev.checkOut,
       guestName:
         ev.summary ||
-        `Prenotazione ${channel === 'airbnb' ? 'Airbnb' : 'Booking.com'}`,
+        `${channel === 'airbnb' ? 'Airbnb' : 'Booking.com'} Import`,
       guestsCount: 2,
       totalAmountEur: 0,
       paymentStatus: 'external',
       externalUid: ev.uid,
-      notes: `Sincronizzata automaticamente da feed .ics ${
+      notes: `Synced automatically from ${
         channel === 'airbnb' ? 'Airbnb' : 'Booking.com'
-      }`,
+      } .ics feed`,
       createdAt: nowIso,
     });
   }
 
   if (channel === 'airbnb') suite.lastAirbnbSync = nowIso;
   if (channel === 'booking') suite.lastBookingSync = nowIso;
-  suite.lastSyncSummary = `Auto-Sync: ${added} eventi da ${
+  suite.lastSyncSummary = `Auto-Sync: ${added} events from ${
     channel === 'airbnb' ? 'Airbnb' : 'Booking.com'
   }`;
 
@@ -536,13 +871,6 @@ export interface SyncSuiteResult {
   errors: string[];
 }
 
-/**
- * AUTO-SYNC INTELLIGENTE:
- * Quando un cliente apre il calendario di una suite (o prima di un checkout),
- * controlla se i link .ics di Airbnb/Booking sono impostati e se sono passati
- * piu' di 15 minuti dall'ultimo aggiornamento. Se si', scarica e salva subito
- * i nuovi dati nel database prima di mostrare le date al cliente.
- */
 export async function syncSuiteIcsIfNeeded(
   state: DatabaseState,
   suite: Suite,
@@ -574,7 +902,7 @@ export async function syncSuiteIcsIfNeeded(
       airbnbCount = replaceChannelBookingsInState(state, suite, 'airbnb', parsed);
       mutated = true;
     } catch (err) {
-      errors.push(`Airbnb .ics: ${err instanceof Error ? err.message : 'Errore'}`);
+      errors.push(`Airbnb .ics: ${err instanceof Error ? err.message : 'Error'}`);
     }
   }
 
@@ -586,7 +914,7 @@ export async function syncSuiteIcsIfNeeded(
       bookingCount = replaceChannelBookingsInState(state, suite, 'booking', parsed);
       mutated = true;
     } catch (err) {
-      errors.push(`Booking.com .ics: ${err instanceof Error ? err.message : 'Errore'}`);
+      errors.push(`Booking.com .ics: ${err instanceof Error ? err.message : 'Error'}`);
     }
   }
 

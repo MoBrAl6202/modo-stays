@@ -1,54 +1,27 @@
 /**
  * ============================================================================
- * MODO STAYS — FILE UNICO CONTENUTI, DESCRIZIONI E FOTO
- * ============================================================================
- *
- * Questo è il file principale dove puoi modificare liberamente i testi,
- * le descrizioni delle città, le date di apertura e le foto del sito.
- *
- * DOVE SI TROVANO LE FOTO?
- * Tutte le immagini JPEG sono salvate nella cartella:
- *    public/foto-alloggi/
- *
- * Per sostituire una foto con una tua definitiva:
- * 1. Apri la cartella "public/foto-alloggi/"
- * 2. Inserisci la tua immagine .jpg con lo stesso nome (oppure aggiungi nuovi
- *    file .jpg e scrivi il loro percorso qui sotto nella lista "FOTO_ALLOGGI").
+ * MODO STAYS — CONTENT, DESCRIPTIONS, MONTHLY PRICING & PHOTOS
  * ============================================================================
  */
 
-import type { Suite, SuiteLocation } from './types';
+import type { AppLanguage, Suite, SuiteLocation } from './types';
 
 export const BRAND_INFO = {
   nome: 'Modo Stays',
   vision: 'Thoughtfully designed apartments. Prime locations. Effortless experiences.',
-  titoloHero: 'Dimore progettate con cura, tra luce mediterranea e design urbano.',
+  titoloHero: 'More than a place to stay. A place to belong.',
   introduzioneHero:
-    'Modo Stays seleziona e cura appartamenti indipendenti in posizioni privilegiate. Siamo aperti a Nizza in Boulevard Carlone 35 e stiamo preparando la nuova dimora di Milano in Viale Beatrice d’Este 7 (Agosto 2027).',
+    'Find your place in a new city. Discover thoughtfully designed living spaces, settle into exceptional locations and connect with a community that makes every new beginning feel easier.',
   cartellaFotoSpiegazione: 'public/foto-alloggi/',
-  /**
-   * LINK GOOGLE MY MAPS PERSONALIZZATO:
-   * Puoi incollare qui qualsiasi link della tua mappa Google My Maps
-   * (anche quello che finisce con /edit?mid=...): il sito lo trasforma in automatico!
-   * IMPORTANTE: su Google My Maps clicca "Condividi" e attiva
-   * "Chiunque abbia questo link può visualizzare".
-   */
   mappaMyMapsUrl:
     'https://www.google.com/maps/d/embed?mid=13zU9re6YjwjIcuAfEz5XPhBU9IqgT-k',
 };
 
-/**
- * FOTO GENERALI DEL SITO (Cartella: public/foto-alloggi/)
- */
 export const FOTO_GENERALI = {
   heroPrincipale: '/foto-alloggi/hero-principale.jpg',
   dettaglioOspitalita: '/foto-alloggi/dettaglio-ospitalita.jpg',
 };
 
-/**
- * GALLERIA FOTO PER OGNI SUITE (Cartella: public/foto-alloggi/)
- * Puoi aggiungere quante foto .jpg vuoi nell'elenco di ciascun alloggio.
- */
 export const FOTO_ALLOGGI: Record<string, string[]> = {
   'carlone-lumiere': [
     '/foto-alloggi/nizza-carlone-1.jpg',
@@ -61,135 +34,375 @@ export const FOTO_ALLOGGI: Record<string, string[]> = {
   ],
 };
 
-/**
- * DESTINAZIONI INIZIALI (Città, indirizzi esatti sulla mappa e descrizioni)
- */
 export const DESTINAZIONI_INIZIALI: SuiteLocation[] = [
   {
     id: 'nice',
-    city: 'Nizza',
-    country: 'Francia',
-    regionLabel: 'Costa Azzurra · Francia',
+    city: 'Nice',
+    cityTranslations: { en: 'Nice', fr: 'Nice', it: 'Nizza' },
+    country: 'France',
+    countryTranslations: { en: 'France', fr: 'France', it: 'Francia' },
+    regionLabel: 'French Riviera · France',
+    regionLabelTranslations: {
+      en: 'French Riviera · France',
+      fr: 'Côte d’Azur · France',
+      it: 'Costa Azzurra · Francia',
+    },
     address: 'Boulevard Carlone, 35',
     postalCity: '06000 Nice, France',
     geocodeQuery: '35 Boulevard Carlone, 06000 Nice, France',
     status: 'open',
-    statusLabel: 'Aperta · Prenotabile',
-    headline: 'La luce chiara della Riviera, a pochi passi dalla Promenade.',
+    statusLabel: 'Open · Monthly Stays',
+    statusLabelTranslations: {
+      en: 'Open · Monthly Stays',
+      fr: 'Ouvert · Séjours Mensuels',
+      it: 'Aperta · Affitti Mensili',
+    },
+    headline: 'Bright Riviera living just steps from the Promenade des Anglais.',
+    headlineTranslations: {
+      en: 'Bright Riviera living just steps from the Promenade des Anglais.',
+      fr: 'Lumière azuréenne à deux pas de la Promenade des Anglais.',
+      it: 'La luce chiara della Riviera, a pochi passi dalla Promenade.',
+    },
     story:
-      'A Nizza il tempo segue la curva luminosa della Baie des Anges. In Boulevard Carlone 35, dietro persiane chiare e soffitti alti in stile Belle Époque, la nostra suite nasce per chi cerca silenzio, lino naturale e aria di mare al risveglio.',
+      'On Boulevard Carlone 35 in Nice, high Belle Époque ceilings, brushed oak and natural linen create a calm residential base for remote workers, researchers and students staying one month or longer.',
+    storyTranslations: {
+      en: 'On Boulevard Carlone 35 in Nice, high Belle Époque ceilings, brushed oak and natural linen create a calm residential base for remote workers, researchers and students staying one month or longer.',
+      fr: 'Au 35 Boulevard Carlone à Nice, hauts plafonds Belle Époque, chêne brossé et lin naturel offrent un pied-à-terre serein pour télétravailleurs, étudiants et séjours d’un mois ou plus.',
+      it: 'In Boulevard Carlone 35 a Nizza, soffitti alti in stile Belle Époque, rovere spazzolato e lino naturale offrono una base serena per chi si ferma un mese o più per lavoro o studio.',
+    },
     neighborhoodHighlights: [
-      '3 minuti a piedi dalla Promenade des Anglais e dal mare',
-      'Quartiere residenziale Carlone / Magnan, servito da tram L2 verso aeroporto e centro',
-      'Mercati locali, boulangerie artigianali e caffè sulla costa',
+      '3 minutes on foot from the Promenade des Anglais and seafront',
+      'Direct Tram L2 connection to Nice Airport, Port and city center',
+      'Surrounded by bakeries, cafés, markets and quiet residential streets',
     ],
+    neighborhoodHighlightsTranslations: {
+      en: [
+        '3 minutes on foot from the Promenade des Anglais and seafront',
+        'Direct Tram L2 connection to Nice Airport, Port and city center',
+        'Surrounded by bakeries, cafés, markets and quiet residential streets',
+      ],
+      fr: [
+        'À 3 minutes à pied de la Promenade des Anglais et de la mer',
+        'Tram L2 direct vers l’aéroport de Nice, le centre et le port',
+        'Quartier résidentiel animé de boulangeries, marchés et cafés',
+      ],
+      it: [
+        '3 minuti a piedi dalla Promenade des Anglais e dal mare',
+        'Tram L2 diretto verso aeroporto di Nizza, centro e porto',
+        'Quartiere residenziale Carlone / Magnan con mercati e boulangerie',
+      ],
+    },
     coordinates: null,
   },
   {
     id: 'milano',
-    city: 'Milano',
-    country: 'Italia',
-    regionLabel: 'Porta Romana · Italia',
+    city: 'Milan',
+    cityTranslations: { en: 'Milan', fr: 'Milan', it: 'Milano' },
+    country: 'Italy',
+    countryTranslations: { en: 'Italy', fr: 'Italie', it: 'Italia' },
+    regionLabel: 'Porta Romana · Italy',
+    regionLabelTranslations: {
+      en: 'Porta Romana · Italy',
+      fr: 'Porta Romana · Italie',
+      it: 'Porta Romana · Italia',
+    },
     address: "Viale Beatrice d'Este, 7",
     postalCity: '20122 Milano, Italia',
     geocodeQuery: "Viale Beatrice d'Este 7, 20122 Milano, Italy",
     status: 'development',
-    statusLabel: 'In Sviluppo · Apertura Agosto 2027',
-    openingEstimate: 'Agosto 2027',
-    headline: 'Architettura milanese, cortili silenziosi e materia tattile.',
+    statusLabel: 'Opening August 2027',
+    statusLabelTranslations: {
+      en: 'Opening August 2027',
+      fr: 'Ouverture Août 2027',
+      it: 'Apertura Agosto 2027',
+    },
+    openingEstimate: 'August 2027',
+    openingEstimateTranslations: {
+      en: 'August 2027',
+      fr: 'Août 2027',
+      it: 'Agosto 2027',
+    },
+    headline: 'Milanese courtyard architecture, travertine and quiet focus.',
+    headlineTranslations: {
+      en: 'Milanese courtyard architecture, travertine and quiet focus.',
+      fr: 'Architecture milanaise, cour intérieure calme et matériaux nobles.',
+      it: 'Architettura milanese, cortili silenziosi e materia tattile.',
+    },
     story:
-      "Su Viale Beatrice d'Este 7 apriremo ad agosto 2027 la nostra dimora italiana: un tributo sobrio al design milanese del Novecento. Pietra travertino, noce canaletto lavorato a mano e luce filtrata dai cortili interni tra Porta Romana e i Navigli.",
+      "Opening August 2027 on Viale Beatrice d'Este 7: an Italian home built for mid-to-long term stays in Milan, blending travertine stone, walnut joinery and peaceful courtyard light steps from Bocconi and Porta Romana.",
+    storyTranslations: {
+      en: "Opening August 2027 on Viale Beatrice d'Este 7: an Italian home built for mid-to-long term stays in Milan, blending travertine stone, walnut joinery and peaceful courtyard light steps from Bocconi and Porta Romana.",
+      fr: "Ouverture en août 2027 au 7 Viale Beatrice d'Este : un appartement pensé pour les séjours mensuels à Milan, entre pierre travertin, noyer et lumière sur cour à deux pas de Bocconi et Porta Romana.",
+      it: "Su Viale Beatrice d'Este 7 apriremo ad agosto 2027 la nostra dimora milanese per soggiorni mensili: pietra travertino, noce canaletto e luce filtrata dai cortili interni tra Bocconi e Porta Romana.",
+    },
     neighborhoodHighlights: [
-      'Lungo gli storici bastioni alberati tra Porta Romana e Crocetta',
-      'A 10 minuti a piedi da Fondazione Prada, Università Bocconi e Quartiere Quadronno',
-      'Apertura prevista per Agosto 2027 · Lista d’attesa attiva',
+      'Along the tree-lined avenues between Porta Romana and Crocetta',
+      '10 minutes on foot from Bocconi University, Quadronno & Fondazione Prada',
+      'Opening August 2027 · Priority waitlist open now',
     ],
+    neighborhoodHighlightsTranslations: {
+      en: [
+        'Along the tree-lined avenues between Porta Romana and Crocetta',
+        '10 minutes on foot from Bocconi University, Quadronno & Fondazione Prada',
+        'Opening August 2027 · Priority waitlist open now',
+      ],
+      fr: [
+        'Le long des boulevards arborés entre Porta Romana et Crocetta',
+        'À 10 minutes à pied de l’Université Bocconi et de la Fondazione Prada',
+        'Ouverture prévue Août 2027 · Liste d’attente prioritaire ouverte',
+      ],
+      it: [
+        'Lungo gli storici bastioni alberati tra Porta Romana e Crocetta',
+        'A 10 minuti a piedi da Università Bocconi, Quadronno e Fondazione Prada',
+        'Apertura prevista per Agosto 2027 · Lista d’attesa attiva',
+      ],
+    },
     coordinates: null,
   },
 ];
 
-/**
- * ALLOGGI E DESCRIZIONI INIZIALI
- * Nota: puoi modificare questi testi direttamente qui nel codice oppure
- * cambiarli in diretta dal sito dentro "Area Host -> Alloggi & Prezzi".
- */
 export const ALLOGGI_INIZIALI: Suite[] = [
   {
     id: 'carlone-lumiere',
     slug: 'suite-carlone-lumiere',
     locationId: 'nice',
     name: 'Suite Carlone Lumière',
-    subtitle: 'Suite padronale con balcone alla francese e luce del mattino',
+    subtitle: 'Bright master apartment with French balconies · Min. 1 month stay',
+    subtitleTranslations: {
+      en: 'Bright master apartment with French balconies · Min. 1 month stay',
+      fr: 'Appartement lumineux avec balcons à la française · Min. 1 mois',
+      it: 'Appartamento luminoso con balcone alla francese · Min. 1 mese',
+    },
     status: 'open',
-    pricePerNight: 240,
-    cleaningFee: 65,
-    cityTaxPerNight: 4,
+    monthlyPriceEur: 900,
+    monthlyRentBaseEur: 800,
+    billsAmountEur: 100,
+    depositMonths: 1,
+    minStayMonths: 1,
+    pricePerNight: 900,
+    cleaningFee: 0,
+    cityTaxPerNight: 0,
     maxGuests: 2,
     sizeSqm: 58,
     bedrooms: 1,
     bathrooms: 1,
-    floor: '3° piano con ascensore',
+    floor: '3rd floor with elevator',
+    floorTranslations: {
+      en: '3rd floor with elevator',
+      fr: '3e étage avec ascenseur',
+      it: '3° piano con ascensore',
+    },
     description:
-      'Ampia suite luminosa situata al terzo piano di un palazzo storico su Boulevard Carlone. Pensata per coppie e viaggiatori solitari che desiderano un rifugio sereno sulla Costa Azzurra, unisce parquet in rovere spazzolato, tende in lino grezzo e un soggiorno arioso aperto su due balconi alla francese.',
+      'Thoughtfully designed 58 m² apartment on the third floor of a classic Nice residence on Boulevard Carlone. Created for comfortable stays of one month or more (€800 rent + €100 all bills included = €900/month, plus 1-month refundable security deposit). Features brushed oak floors, a dedicated workspace with fiber Wi-Fi, a fully equipped kitchen and two sunlit French balconies.',
+    descriptionTranslations: {
+      en: 'Thoughtfully designed 58 m² apartment on the third floor of a classic Nice residence on Boulevard Carlone. Created for comfortable stays of one month or more (€800 rent + €100 all bills included = €900/month, plus 1-month refundable security deposit). Features brushed oak floors, a dedicated workspace with fiber Wi-Fi, a fully equipped kitchen and two sunlit French balconies.',
+      fr: 'Appartement de 58 m² situé au 3e étage d’un immeuble classique sur le Boulevard Carlone à Nice. Conçu pour des séjours d’un mois ou plus (800 € de loyer + 100 € de charges tout compris = 900 €/mois, plus 1 mois de dépôt de garantie remboursable). Parquet en chêne, bureau dédié avec fibre optique et cuisine entièrement équipée.',
+      it: 'Appartamento luminoso di 58 m² al terzo piano di un palazzo storico su Boulevard Carlone a Nizza, progettato per soggiorni medio-lunghi da almeno un mese (€800 canone + €100 spese tutte incluse = €900/mese, più 1 mensilità di deposito cauzionale rimborsabile). Parquet in rovere, postazione studio con fibra veloce e cucina completa.',
+    },
     designNotes:
-      'Palette in gesso caldo, pietra calcarea e dettagli in ottone naturale per riflettere la luce mediterranea senza mai appesantire lo spazio.',
+      'Warm chalk plaster, limestone accents, raw linen drapery and natural brass details for effortless everyday living.',
+    designNotesTranslations: {
+      en: 'Warm chalk plaster, limestone accents, raw linen drapery and natural brass details for effortless everyday living.',
+      fr: 'Enduit chaux chaleureux, pierre calcaire, rideaux en lin brut et détails en laiton naturel.',
+      it: 'Palette in gesso caldo, pietra calcarea, tende in lino grezzo e dettagli in ottone naturale per vivere con serenità ogni giorno.',
+    },
     amenities: [
-      'Letto King con biancheria in lino lavato biologico',
-      'Cucina attrezzata con macchina espresso e bollitore',
-      'Bagno rivestito in travertino con doccia walk-in',
-      'Wi-Fi Fibra ad alta velocità e scrivania dedicata',
-      'Aria condizionata silenziosa e insonorizzazione',
-      'Self check-in digitale 24/7 con codice personale',
+      'All utilities included (electricity, water, heating, building fees)',
+      'High-speed Fiber Wi-Fi & dedicated remote-work desk',
+      'King bed with organic washed-linen bedding',
+      'Full kitchen with oven, induction hob, fridge & espresso machine',
+      'Travertine walk-in shower & washer-dryer',
+      'Digital self check-in 24/7 + access to Modo Community',
     ],
+    amenitiesTranslations: {
+      en: [
+        'All utilities included (electricity, water, heating, building fees)',
+        'High-speed Fiber Wi-Fi & dedicated remote-work desk',
+        'King bed with organic washed-linen bedding',
+        'Full kitchen with oven, induction hob, fridge & espresso machine',
+        'Travertine walk-in shower & washer-dryer',
+        'Digital self check-in 24/7 + access to Modo Community',
+      ],
+      fr: [
+        'Toutes charges incluses (eau, électricité, chauffage, copropriété)',
+        'Wi-Fi Fibre optique haut débit & bureau de télétravail dédié',
+        'Lit King Size avec linge en lin lavé biologique',
+        'Cuisine équipée (plaques induction, four, réfrigérateur, espresso)',
+        'Salle de bain en travertin & lave-linge séchant',
+        'Arrivée autonome 24/7 + accès à Modo Community',
+      ],
+      it: [
+        'Tutte le spese incluse (luce, acqua, riscaldamento, condominio)',
+        'Wi-Fi Fibra ad alta velocità e scrivania dedicata per lavoro/studio',
+        'Letto King con biancheria in lino lavato biologico',
+        'Cucina completa con induzione, forno e macchina espresso',
+        'Bagno in travertino con doccia walk-in e lavasciuga',
+        'Self check-in digitale 24/7 + accesso alla Modo Community',
+      ],
+    },
     houseRules: [
-      'Check-in dalle 15:00 · Check-out entro le 11:00',
-      'Ambiente non fumatori',
-      'Rispetto della quiete condominiale dopo le 22:00',
+      'Minimum stay: 1 month · Security deposit: 1 month’s rent',
+      'Non-smoking apartment · No parties or events',
+      'Return apartment clean and in original condition at check-out',
     ],
+    houseRulesTranslations: {
+      en: [
+        'Minimum stay: 1 month · Security deposit: 1 month’s rent',
+        'Non-smoking apartment · No parties or events',
+        'Return apartment clean and in original condition at check-out',
+      ],
+      fr: [
+        'Durée minimale : 1 mois · Dépôt de garantie : 1 mois de loyer',
+        'Appartement non-fumeur · Fêtes interdites',
+        'Restitution propre et conforme à l’état des lieux d’entrée',
+      ],
+      it: [
+        'Soggiorno minimo: 1 mese · Deposito cauzionale: 1 mensilità',
+        'Appartamento non fumatori · Vietate feste o eventi',
+        'Riconsegna al check-out pulito e nelle condizioni iniziali',
+      ],
+    },
     airbnbIcsUrl: '',
     bookingIcsUrl: '',
     lastAirbnbSync: null,
     lastBookingSync: null,
     lastAutoSyncAt: null,
-    lastSyncSummary: 'Pronta per il collegamento ai feed iCal di Airbnb e Booking.com',
+    lastSyncSummary: 'Calendar managed manually by Host (+ optional .ics)',
   },
   {
     id: 'beatrice-design-concept',
     slug: 'residenza-beatrice-milano',
     locationId: 'milano',
     name: 'Residenza Beatrice — Milano Suite',
-    subtitle: "Apertura Agosto 2027 · Viale Beatrice d'Este 7",
+    subtitle: "Opening August 2027 · Viale Beatrice d'Este 7 · Min. 1 month",
+    subtitleTranslations: {
+      en: "Opening August 2027 · Viale Beatrice d'Este 7 · Min. 1 month",
+      fr: "Ouverture Août 2027 · Viale Beatrice d'Este 7 · Min. 1 mois",
+      it: "Apertura Agosto 2027 · Viale Beatrice d'Este 7 · Min. 1 mese",
+    },
     status: 'development',
-    openingDateLabel: 'Agosto 2027',
-    pricePerNight: 290,
-    cleaningFee: 75,
-    cityTaxPerNight: 6,
+    openingDateLabel: 'August 2027',
+    openingDateTranslations: {
+      en: 'August 2027',
+      fr: 'Août 2027',
+      it: 'Agosto 2027',
+    },
+    monthlyPriceEur: 950,
+    monthlyRentBaseEur: 850,
+    billsAmountEur: 100,
+    depositMonths: 1,
+    minStayMonths: 1,
+    pricePerNight: 950,
+    cleaningFee: 0,
+    cityTaxPerNight: 0,
     maxGuests: 2,
     sizeSqm: 65,
     bedrooms: 1,
     bathrooms: 1,
-    floor: 'Piano rialzato su corte interna',
+    floor: 'Raised courtyard floor',
+    floorTranslations: {
+      en: 'Raised courtyard floor',
+      fr: 'Rez-de-jardin sur cour intérieure',
+      it: 'Piano rialzato su corte interna',
+    },
     description:
-      "Con apertura prevista ad agosto 2027, la Residenza Beatrice porterà a Milano la cura silenziosa di Modo Stays. Affacciata su un cortile verde riservato in Viale Beatrice d'Este 7, è pensata per chi visita Milano per il design, l’architettura e i soggiorni di lavoro.",
+      "Opening in August 2027 on Viale Beatrice d'Este 7, Residenza Beatrice brings Modo Stays’ monthly living model to Milan. Overlooking a quiet private courtyard near Bocconi University and Porta Romana, it is crafted for visiting professionals, creatives and postgraduate students.",
+    descriptionTranslations: {
+      en: "Opening in August 2027 on Viale Beatrice d'Este 7, Residenza Beatrice brings Modo Stays’ monthly living model to Milan. Overlooking a quiet private courtyard near Bocconi University and Porta Romana, it is crafted for visiting professionals, creatives and postgraduate students.",
+      fr: "Ouverture en août 2027 au 7 Viale Beatrice d'Este : la Residenza Beatrice apporte l’offre mensuelle Modo Stays à Milan. Donnant sur une cour calme près de Bocconi et Porta Romana, elle est idéale pour professionnels et étudiants.",
+      it: "Con apertura prevista ad agosto 2027 in Viale Beatrice d'Este 7, la Residenza Beatrice porta a Milano la formula mensile di Modo Stays. Affacciata su un cortile verde riservato tra Bocconi e Porta Romana, è pensata per professionisti, creativi e studenti internazionali.",
+    },
     designNotes:
-      'Boiserie curva in noce nazionale, camino scultoreo su basamento in travertino romano, serramenti in ferro-finestra affacciati sul giardino interno.',
+      'Curved Italian walnut boiserie, sculptural Roman travertine hearth and slim steel-framed garden windows.',
+    designNotesTranslations: {
+      en: 'Curved Italian walnut boiserie, sculptural Roman travertine hearth and slim steel-framed garden windows.',
+      fr: 'Boiserie courbe en noyer italien, cheminée en travertin romain et verrières sur jardin intérieur.',
+      it: 'Boiserie curva in noce nazionale, camino scultoreo su basamento in travertino romano e serramenti in ferro-finestra sul giardino.',
+    },
     amenities: [
-      'Suite con affaccio silenzioso su corte verde privata',
-      'Arredi d’autore e illuminazione architetturale dimmerabile',
-      'Zona studio con fibra dedicata per smart working',
-      'Cucina compatta a scomparsa in pietra e legno',
-      'Accesso immediato a Metro Porta Romana / Crocetta (M3)',
+      'All utilities, heating & Fiber Wi-Fi included',
+      'Quiet private green courtyard view',
+      'Dedicated study desk & architectural lighting',
+      'Custom stone & walnut kitchen',
+      'Immediate access to Metro Porta Romana / Crocetta (M3)',
     ],
+    amenitiesTranslations: {
+      en: [
+        'All utilities, heating & Fiber Wi-Fi included',
+        'Quiet private green courtyard view',
+        'Dedicated study desk & architectural lighting',
+        'Custom stone & walnut kitchen',
+        'Immediate access to Metro Porta Romana / Crocetta (M3)',
+      ],
+      fr: [
+        'Toutes charges, chauffage et Wi-Fi Fibre inclus',
+        'Vue calme sur cour intérieure arborée',
+        'Espace bureau dédié & éclairage architectural',
+        'Cuisine sur mesure en pierre et noyer',
+        'Accès immédiat au métro Porta Romana / Crocetta (M3)',
+      ],
+      it: [
+        'Utenze, riscaldamento e Wi-Fi Fibra inclusi nel canone',
+        'Affaccio silenzioso su corte verde privata',
+        'Zona studio dedicata con illuminazione architetturale',
+        'Cucina compatta su misura in pietra e legno',
+        'Accesso immediato a Metro Porta Romana / Crocetta (M3)',
+      ],
+    },
     houseRules: [
-      'Apertura prevista: Agosto 2027',
-      'Lista d’attesa prioritaria aperta ora',
-      'Prenotazioni dirette in attivazione all’apertura',
+      'Opening August 2027 · Priority waitlist open now',
+      'Minimum stay: 1 month · 1 month security deposit',
+      'Direct monthly applications open upon completion',
     ],
+    houseRulesTranslations: {
+      en: [
+        'Opening August 2027 · Priority waitlist open now',
+        'Minimum stay: 1 month · 1 month security deposit',
+        'Direct monthly applications open upon completion',
+      ],
+      fr: [
+        'Ouverture Août 2027 · Liste d’attente ouverte',
+        'Durée minimale : 1 mois · Dépôt de garantie d’1 mois',
+        'Candidatures mensuelles ouvertes dès la fin des travaux',
+      ],
+      it: [
+        'Apertura prevista: Agosto 2027 · Lista d’attesa attiva',
+        'Soggiorno minimo: 1 mese · Deposito 1 mensilità',
+        'Candidature mensili attive all’apertura',
+      ],
+    },
     airbnbIcsUrl: '',
     bookingIcsUrl: '',
     lastAirbnbSync: null,
     lastBookingSync: null,
     lastAutoSyncAt: null,
-    lastSyncSummary: 'In preparazione per apertura Agosto 2027',
+    lastSyncSummary: 'In preparation for August 2027 opening',
   },
 ];
+
+export function localizeLocation(loc: SuiteLocation, lang: AppLanguage) {
+  return {
+    city: loc.cityTranslations?.[lang] || loc.city,
+    country: loc.countryTranslations?.[lang] || loc.country,
+    regionLabel: loc.regionLabelTranslations?.[lang] || loc.regionLabel,
+    statusLabel: loc.statusLabelTranslations?.[lang] || loc.statusLabel,
+    openingEstimate: loc.openingEstimateTranslations?.[lang] || loc.openingEstimate,
+    headline: loc.headlineTranslations?.[lang] || loc.headline,
+    story: loc.storyTranslations?.[lang] || loc.story,
+    highlights:
+      loc.neighborhoodHighlightsTranslations?.[lang] || loc.neighborhoodHighlights,
+  };
+}
+
+export function localizeSuite(suite: Suite, lang: AppLanguage) {
+  return {
+    subtitle: suite.subtitleTranslations?.[lang] || suite.subtitle,
+    openingDateLabel:
+      suite.openingDateTranslations?.[lang] || suite.openingDateLabel,
+    floor: suite.floorTranslations?.[lang] || suite.floor,
+    description: suite.descriptionTranslations?.[lang] || suite.description,
+    designNotes: suite.designNotesTranslations?.[lang] || suite.designNotes,
+    amenities: suite.amenitiesTranslations?.[lang] || suite.amenities,
+    houseRules: suite.houseRulesTranslations?.[lang] || suite.houseRules,
+  };
+}

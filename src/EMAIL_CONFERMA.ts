@@ -1,40 +1,32 @@
 /**
  * ============================================================================
- * MODO STAYS — FILE UNICO EMAIL DI CONFERMA PRENOTAZIONE
+ * MODO STAYS — FILE UNICO EMAIL DI CONFERMA & APPLICAZIONE
  * ============================================================================
  *
- * Qui puoi modificare liberamente tutti i testi dell'email che riceve l'ospite
- * dopo la prenotazione.
+ * Supporta 3 lingue (EN, FR, IT) e due stati principali:
+ * - 'requested': Conferma ricezione richiesta soggiorno (Fase 1) + elenco documenti Fase 2
+ * - 'paid' / 'blocked': Conferma approvazione & blocco date
  *
- * COME ATTIVARE L'INVIO REALE SENZA COMPRARE UN DOMINIO (GRATIS CON GMAIL):
- * 1. Usa Google Apps Script su https://script.google.com (vedi Sezione 7 di
- *    CLOUDFLARE_GUIDA.md: bastano 10 righe di codice da copiare e incollare!).
- * 2. Incolla l'URL ottenuto su Cloudflare -> Settings -> Variables and Secrets:
- *      GMAIL_WEBHOOK_URL = https://script.google.com/macros/s/.../exec
- *      HOST_NOTIFICATION_EMAIL = tua@gmail.com (per ricevere copia anche tu)
- *
- * In alternativa, se un giorno comprerai un dominio, puoi usare RESEND_API_KEY.
+ * INVIO REALE SENZA COMPRARE UN DOMINIO (GRATIS CON GMAIL):
+ * GMAIL_WEBHOOK_URL = https://script.google.com/macros/s/.../exec
+ * HOST_NOTIFICATION_EMAIL = tua@gmail.com
  * ============================================================================
  */
 
-import type { BookingRecord, Suite, SuiteLocation } from './types.ts';
+import type { AppLanguage, BookingRecord, Suite, SuiteLocation } from './types.ts';
 
 export const IMPOSTAZIONI_EMAIL = {
-  oggetto: 'Conferma prenotazione Modo Stays — {suiteName} ({bookingId})',
-  titoloBenvenuto: 'La tua prenotazione è confermata.',
+  oggetto: 'Modo Stays — {statusLabel} · {suiteName} ({bookingId})',
+  titoloBenvenuto: 'Application received',
   messaggioApertura:
-    'Grazie per aver scelto Modo Stays. Abbiamo riservato l’appartamento per le date indicate qui sotto e aggiornato automaticamente i nostri calendari.',
+    'Thank you for applying with Modo Stays. Below you will find your request summary and the next steps in our 5-phase selection process.',
   istruzioniCheckIn:
-    'Check-in dalle 15:00 · Check-out entro le 11:00. Riceverai le indicazioni dettagliate e i codici di accesso 48 ore prima del tuo arrivo.',
+    'Move-in details, keys and welcome notes will be shared once your rental agreement and 1-month refundable deposit are finalized.',
   notaPagamentoProva:
-    'Prenotazione registrata in modalità prova (nessun addebito reale effettuato su carta).',
+    'Request recorded without automatic card charge or automatic calendar lock.',
   emailContatto: 'ospitalita@modostays.com',
-  /**
-   * Scrivi qui la tua email personale se vuoi ricevere un avviso per ogni nuova
-   * prenotazione (in alternativa puoi impostare HOST_NOTIFICATION_EMAIL su Cloudflare).
-   */
   emailNotificaHost: '',
-  firma: 'Il team Modo Stays',
+  firma: 'The Modo Stays Team',
   visionFooter:
     'Thoughtfully designed apartments. Prime locations. Effortless experiences.',
 };
@@ -48,33 +40,201 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function formattaDataItaliana(iso: string): string {
+function formatDateReadable(iso: string, lang: AppLanguage): string {
   const parts = iso.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
   const [y, m, d] = parts;
-  const mesi = [
-    'gennaio',
-    'febbraio',
-    'marzo',
-    'aprile',
-    'maggio',
-    'giugno',
-    'luglio',
-    'agosto',
-    'settembre',
-    'ottobre',
-    'novembre',
-    'dicembre',
-  ];
-  return `${d} ${mesi[(m - 1) % 12]} ${y}`;
+  const monthsByLang: Record<AppLanguage, string[]> = {
+    en: [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ],
+    fr: [
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre',
+    ],
+    it: [
+      'gennaio',
+      'febbraio',
+      'marzo',
+      'aprile',
+      'maggio',
+      'giugno',
+      'luglio',
+      'agosto',
+      'settembre',
+      'ottobre',
+      'novembre',
+      'dicembre',
+    ],
+  };
+  return `${d} ${monthsByLang[lang][(m - 1) % 12]} ${y}`;
 }
 
 function calcolaNotti(checkIn: string, checkOut: string): number {
   const a = new Date(`${checkIn}T00:00:00Z`).getTime();
   const b = new Date(`${checkOut}T00:00:00Z`).getTime();
-  if (Number.isNaN(a) || Number.isNaN(b)) return 1;
+  if (Number.isNaN(a) || Number.isNaN(b)) return 30;
   return Math.max(1, Math.round((b - a) / (1000 * 60 * 60 * 24)));
 }
+
+interface EmailCopyStrings {
+  statusRequestLabel: string;
+  statusApprovedLabel: string;
+  headerRequest: string;
+  headerApproved: string;
+  greetingPrefix: string;
+  introRequest: string;
+  introApproved: string;
+  summaryTitle: string;
+  moveInLabel: string;
+  moveOutLabel: string;
+  durationLabel: string;
+  nightsWord: string;
+  guestsWord: string;
+  monthlyRentLabel: string;
+  depositLabel: string;
+  statusRowLabel: string;
+  phase2Title: string;
+  phase2Body: string;
+  phase2Items: string[];
+  phase3Note: string;
+  contactLine: string;
+  signOff: string;
+  teamName: string;
+  nonBlockingNote: string;
+}
+
+const EMAIL_COPY: Record<AppLanguage, EmailCopyStrings> = {
+  en: {
+    statusRequestLabel: 'Booking Request Received',
+    statusApprovedLabel: 'Stay Approved & Calendar Confirmed',
+    headerRequest: 'Application Summary',
+    headerApproved: 'Booking Confirmation',
+    greetingPrefix: 'Hello',
+    introRequest:
+      'Thank you for submitting your mid-to-long term booking request with Modo Stays. Our team is reviewing your application and will follow up shortly with the Phase 2 document checklist.',
+    introApproved:
+      'Great news—your stay with Modo Stays has been approved and your dates are now reserved on our calendar.',
+    summaryTitle: 'Apartment & Stay Summary',
+    moveInLabel: 'Preferred Move-in',
+    moveOutLabel: 'Preferred Move-out',
+    durationLabel: 'Duration & Occupants',
+    nightsWord: 'nights',
+    guestsWord: 'occupant(s)',
+    monthlyRentLabel: 'Monthly Rent (all bills included)',
+    depositLabel: 'Refundable Security Deposit (1 month)',
+    statusRowLabel: 'Application Status',
+    phase2Title: 'Next Steps (Phase 2 & 3)',
+    phase2Body:
+      'To prepare your application for approval, we will request the following documents in our next email:',
+    phase2Items: [
+      'Valid ID or Passport',
+      'Proof of financial stability (recent payslip, personal/parents bank statement, or employment/university letter)',
+      'One personal reference (previous landlord or family contact)',
+      'Optional short video call with our team to answer any questions',
+    ],
+    phase3Note:
+      'Contract & Priority: Once approved, you sign the rental agreement and send the 1st month + 1-month security deposit before move-in. Priority is given to the first completed contract.',
+    contactLine: 'For any questions, reply to this email or write to',
+    signOff: 'Warm regards,',
+    teamName: 'The Modo Stays Team',
+    nonBlockingNote:
+      'Note: Submitting a request does not block calendar dates automatically; dates are locked only once your contract is finalized.',
+  },
+  fr: {
+    statusRequestLabel: 'Demande de Location Reçue',
+    statusApprovedLabel: 'Séjour Approuvé & Confirmé',
+    headerRequest: 'Récapitulatif de Demande',
+    headerApproved: 'Confirmation de Séjour',
+    greetingPrefix: 'Bonjour',
+    introRequest:
+      'Merci pour votre demande de location moyen/long terme avec Modo Stays. Notre équipe examine votre dossier et vous enverra très vite la liste détaillée des documents (Phase 2).',
+    introApproved:
+      'Bonne nouvelle : votre séjour Modo Stays est approuvé et vos dates sont désormais réservées sur notre calendrier.',
+    summaryTitle: 'Récapitulatif du Logement',
+    moveInLabel: 'Date d’entrée souhaitée',
+    moveOutLabel: 'Date de sortie souhaitée',
+    durationLabel: 'Durée & Occupants',
+    nightsWord: 'nuits',
+    guestsWord: 'occupant(s)',
+    monthlyRentLabel: 'Loyer mensuel (charges comprises)',
+    depositLabel: 'Dépôt de garantie remboursable (1 mois)',
+    statusRowLabel: 'Statut du dossier',
+    phase2Title: 'Prochaines Étapes (Phases 2 & 3)',
+    phase2Body:
+      'Pour finaliser votre candidature, notre prochain e-mail précisera les pièces suivantes :',
+    phase2Items: [
+      'Pièce d’identité ou passeport en cours de validité',
+      'Justificatif financier (fiche de paie, relevé bancaire personnel ou des parents, ou attestation travail/études)',
+      'Une référence (ancien propriétaire ou membre de la famille)',
+      'Appel vidéo optionnel avec notre équipe pour échanger sur le logement',
+    ],
+    phase3Note:
+      'Contrat & Priorité : Après validation, vous signez le bail et réglez le 1er mois + le dépôt de garantie d’1 mois avant l’entrée. La priorité revient au premier contrat finalisé.',
+    contactLine: 'Pour toute question, répondez à cet e-mail ou écrivez à',
+    signOff: 'À très bientôt,',
+    teamName: 'L’équipe Modo Stays',
+    nonBlockingNote:
+      'Note : l’envoi d’une demande ne bloque pas automatiquement le calendrier ; les dates sont bloquées après signature du contrat.',
+  },
+  it: {
+    statusRequestLabel: 'Richiesta di Soggiorno Ricevuta',
+    statusApprovedLabel: 'Soggiorno Approvato e Confermato',
+    headerRequest: 'Riepilogo Richiesta',
+    headerApproved: 'Conferma Soggiorno',
+    greetingPrefix: 'Ciao',
+    introRequest:
+      'Grazie per aver inviato la tua richiesta di soggiorno medio-lungo termine con Modo Stays. Il nostro team sta esaminando il tuo profilo e ti invierà presto l’email dettagliata per i documenti della Fase 2.',
+    introApproved:
+      'Ottima notizia: la tua richiesta Modo Stays è stata approvata e le date risultano ora confermate sul nostro calendario.',
+    summaryTitle: 'Riepilogo Appartamento',
+    moveInLabel: 'Ingresso richiesto',
+    moveOutLabel: 'Uscita richiesta',
+    durationLabel: 'Durata & Ospiti',
+    nightsWord: 'notti',
+    guestsWord: 'ospite/i',
+    monthlyRentLabel: 'Canone mensile (spese incluse)',
+    depositLabel: 'Deposito cauzionale rimborsabile (1 mensilità)',
+    statusRowLabel: 'Stato Richiesta',
+    phase2Title: 'Prossimi Passaggi (Fasi 2 e 3)',
+    phase2Body:
+      'Nella prossima email ti chiederemo nel dettaglio i documenti previsti per completare la selezione:',
+    phase2Items: [
+      'Documento d’identità o passaporto valido',
+      'Prova di solidità economica (busta paga, estratto conto tuo o dei genitori, oppure lettera di lavoro/studio)',
+      'Una referenza (precedente proprietario o contatto familiare)',
+      'Videochiamata facoltativa con il nostro team per qualsiasi domanda',
+    ],
+    phase3Note:
+      'Contratto e Priorità: dopo l’approvazione firmi il contratto e versi il primo mese + deposito di 1 mensilità prima dell’ingresso. La priorità va a chi completa per primo il contratto.',
+    contactLine: 'Per qualsiasi richiesta puoi rispondere a questa email o scriverci a',
+    signOff: 'A presto,',
+    teamName: 'Il team Modo Stays',
+    nonBlockingNote:
+      'Nota: questa richiesta non blocca ancora le date sul calendario pubblico; l’alloggio viene bloccato dall’Host alla firma del contratto.',
+  },
+};
 
 export interface GeneratedEmail {
   subject: string;
@@ -86,30 +246,39 @@ export function generaEmailConferma(params: {
   booking: BookingRecord;
   suite: Suite;
   location?: SuiteLocation;
+  lang?: AppLanguage;
 }): GeneratedEmail {
   const { booking, suite, location } = params;
+  const lang: AppLanguage = params.lang || booking.preferredLanguage || 'en';
+  const copy = EMAIL_COPY[lang];
   const nights = calcolaNotti(booking.checkIn, booking.checkOut);
   const addressText = location
     ? `${location.address}, ${location.postalCity} (${location.city})`
     : suite.name;
 
-  const isSandbox = Boolean(booking.stripeSessionId?.startsWith('cs_sandbox_'));
-  const paymentLabel =
-    booking.paymentStatus === 'paid'
-      ? isSandbox
-        ? 'Confermata (Modalità Prova / Sandbox)'
-        : 'Pagata con Stripe'
-      : 'In attesa di pagamento';
+  const isApproved = booking.paymentStatus === 'paid' || booking.paymentStatus === 'blocked';
+  const statusLabel = isApproved ? copy.statusApprovedLabel : copy.statusRequestLabel;
+  const headerSubtitle = isApproved ? copy.headerApproved : copy.headerRequest;
+  const introText = isApproved ? copy.introApproved : copy.introRequest;
+
+  const monthlyRate = booking.monthlyRateEur ?? suite.monthlyPriceEur ?? 900;
+  const depositAmount =
+    booking.depositEur ?? monthlyRate * Math.max(1, suite.depositMonths || 1);
 
   const subject = IMPOSTAZIONI_EMAIL.oggetto
+    .replace('{statusLabel}', statusLabel)
     .replace('{suiteName}', suite.name)
     .replace('{bookingId}', booking.id);
 
-  const checkInFmt = formattaDataItaliana(booking.checkIn);
-  const checkOutFmt = formattaDataItaliana(booking.checkOut);
+  const checkInFmt = formatDateReadable(booking.checkIn, lang);
+  const checkOutFmt = formatDateReadable(booking.checkOut, lang);
+
+  const checklistHtml = copy.phase2Items
+    .map((item) => `<li style="margin-bottom:6px;">${escapeHtml(item)}</li>`)
+    .join('');
 
   const html = `<!doctype html>
-<html lang="it">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -126,24 +295,24 @@ export function generaEmailConferma(params: {
                 Modo Stays
               </div>
               <div style="font-size:12px;color:#666158;margin-top:4px;">
-                Conferma Prenotazione · Rif. ${escapeHtml(booking.id)}
+                ${escapeHtml(headerSubtitle)} · Ref. ${escapeHtml(booking.id)}
               </div>
             </td>
           </tr>
           <tr>
             <td style="padding:32px;">
-              <h1 style="margin:0 0 12px 0;font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:500;color:#1C1A17;">
-                Ciao ${escapeHtml(booking.guestName)}, ${escapeHtml(IMPOSTAZIONI_EMAIL.titoloBenvenuto.toLowerCase())}
+              <h1 style="margin:0 0 12px 0;font-family:Georgia,'Times New Roman',serif;font-size:25px;font-weight:500;color:#1C1A17;">
+                ${escapeHtml(copy.greetingPrefix)} ${escapeHtml(booking.guestName)},
               </h1>
               <p style="margin:0 0 24px 0;font-size:14px;line-height:1.65;color:#4B4740;">
-                ${escapeHtml(IMPOSTAZIONI_EMAIL.messaggioApertura)}
+                ${escapeHtml(introText)}
               </p>
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F3F1EC;border:1px solid #E6E2DA;margin-bottom:24px;">
                 <tr>
                   <td style="padding:20px;">
                     <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#666158;">
-                      Riepilogo Soggiorno
+                      ${escapeHtml(copy.summaryTitle)}
                     </div>
                     <div style="font-family:Georgia,'Times New Roman',serif;font-size:20px;color:#1C1A17;margin-top:4px;">
                       ${escapeHtml(suite.name)}
@@ -154,24 +323,28 @@ export function generaEmailConferma(params: {
 
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;border-top:1px solid #DFDAD0;padding-top:12px;font-size:13px;">
                       <tr>
-                        <td style="padding:5px 0;color:#666158;">Check-in</td>
+                        <td style="padding:5px 0;color:#666158;">${escapeHtml(copy.moveInLabel)}</td>
                         <td align="right" style="padding:5px 0;font-weight:600;color:#1C1A17;">${escapeHtml(checkInFmt)}</td>
                       </tr>
                       <tr>
-                        <td style="padding:5px 0;color:#666158;">Check-out</td>
+                        <td style="padding:5px 0;color:#666158;">${escapeHtml(copy.moveOutLabel)}</td>
                         <td align="right" style="padding:5px 0;font-weight:600;color:#1C1A17;">${escapeHtml(checkOutFmt)}</td>
                       </tr>
                       <tr>
-                        <td style="padding:5px 0;color:#666158;">Durata & Ospiti</td>
-                        <td align="right" style="padding:5px 0;color:#1C1A17;">${nights} ${nights === 1 ? 'notte' : 'notti'} · ${booking.guestsCount} ${booking.guestsCount === 1 ? 'ospite' : 'ospiti'}</td>
+                        <td style="padding:5px 0;color:#666158;">${escapeHtml(copy.durationLabel)}</td>
+                        <td align="right" style="padding:5px 0;color:#1C1A17;">${nights} ${escapeHtml(copy.nightsWord)} · ${booking.guestsCount} ${escapeHtml(copy.guestsWord)}</td>
                       </tr>
                       <tr>
-                        <td style="padding:5px 0;color:#666158;">Stato</td>
-                        <td align="right" style="padding:5px 0;color:#2C3E35;font-weight:600;">${escapeHtml(paymentLabel)}</td>
+                        <td style="padding:5px 0;color:#666158;">${escapeHtml(copy.statusRowLabel)}</td>
+                        <td align="right" style="padding:5px 0;color:#2C3E35;font-weight:600;">${escapeHtml(statusLabel)}</td>
                       </tr>
                       <tr>
-                        <td style="padding:10px 0 0 0;border-top:1px solid #DFDAD0;font-weight:600;color:#1C1A17;">Totale</td>
-                        <td align="right" style="padding:10px 0 0 0;border-top:1px solid #DFDAD0;font-size:16px;font-weight:700;color:#2C3E35;">€${booking.totalAmountEur}</td>
+                        <td style="padding:10px 0 4px 0;border-top:1px solid #DFDAD0;font-weight:600;color:#1C1A17;">${escapeHtml(copy.monthlyRentLabel)}</td>
+                        <td align="right" style="padding:10px 0 4px 0;border-top:1px solid #DFDAD0;font-size:16px;font-weight:700;color:#2C3E35;">€${monthlyRate}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:4px 0 0 0;color:#666158;">${escapeHtml(copy.depositLabel)}</td>
+                        <td align="right" style="padding:4px 0 0 0;font-weight:600;color:#1C1A17;">€${depositAmount}</td>
                       </tr>
                     </table>
                   </td>
@@ -179,27 +352,33 @@ export function generaEmailConferma(params: {
               </table>
 
               <div style="padding:16px;border-left:3px solid #2C3E35;background-color:#FAF9F6;font-size:13px;line-height:1.6;color:#3D3A34;margin-bottom:20px;">
-                <strong style="color:#1C1A17;">Informazioni per l’arrivo:</strong><br/>
-                ${escapeHtml(IMPOSTAZIONI_EMAIL.istruzioniCheckIn)}
+                <strong style="color:#1C1A17;">${escapeHtml(copy.phase2Title)}</strong>
+                <p style="margin:6px 0 8px 0;">${escapeHtml(copy.phase2Body)}</p>
+                <ul style="margin:0 0 10px 18px;padding:0;">
+                  ${checklistHtml}
+                </ul>
+                <div style="font-size:12px;color:#4B4740;">
+                  ${escapeHtml(copy.phase3Note)}
+                </div>
               </div>
 
               ${
-                isSandbox
+                !isApproved
                   ? `<p style="font-size:12px;color:#9A7B4F;margin:0 0 16px 0;">${escapeHtml(
-                      IMPOSTAZIONI_EMAIL.notaPagamentoProva
+                      copy.nonBlockingNote
                     )}</p>`
                   : ''
               }
 
               <p style="margin:0;font-size:13px;line-height:1.6;color:#4B4740;">
-                Per qualsiasi richiesta puoi rispondere a questa email o scriverci a
+                ${escapeHtml(copy.contactLine)}
                 <a href="mailto:${escapeHtml(IMPOSTAZIONI_EMAIL.emailContatto)}" style="color:#2C3E35;font-weight:600;">${escapeHtml(
                   IMPOSTAZIONI_EMAIL.emailContatto
                 )}</a>.
               </p>
               <p style="margin:18px 0 0 0;font-size:13px;color:#1C1A17;">
-                A presto,<br/>
-                <strong>${escapeHtml(IMPOSTAZIONI_EMAIL.firma)}</strong>
+                ${escapeHtml(copy.signOff)}<br/>
+                <strong>${escapeHtml(copy.teamName)}</strong>
               </p>
             </td>
           </tr>
@@ -216,22 +395,26 @@ export function generaEmailConferma(params: {
 </html>`;
 
   const text = [
-    `Modo Stays — Conferma Prenotazione (${booking.id})`,
+    `Modo Stays — ${statusLabel} (${booking.id})`,
     '',
-    `Ciao ${booking.guestName},`,
-    IMPOSTAZIONI_EMAIL.messaggioApertura,
+    `${copy.greetingPrefix} ${booking.guestName},`,
+    introText,
     '',
-    `Suite: ${suite.name}`,
-    `Indirizzo: ${addressText}`,
-    `Check-in: ${checkInFmt}`,
-    `Check-out: ${checkOutFmt}`,
-    `Ospiti: ${booking.guestsCount} · Notti: ${nights}`,
-    `Totale: €${booking.totalAmountEur} (${paymentLabel})`,
+    `Apartment: ${suite.name}`,
+    `Address: ${addressText}`,
+    `${copy.moveInLabel}: ${checkInFmt}`,
+    `${copy.moveOutLabel}: ${checkOutFmt}`,
+    `${copy.durationLabel}: ${nights} ${copy.nightsWord} · ${booking.guestsCount} ${copy.guestsWord}`,
+    `${copy.monthlyRentLabel}: €${monthlyRate}`,
+    `${copy.depositLabel}: €${depositAmount}`,
     '',
-    IMPOSTAZIONI_EMAIL.istruzioniCheckIn,
+    copy.phase2Title,
+    ...copy.phase2Items.map((item) => `- ${item}`),
     '',
-    `Contatti: ${IMPOSTAZIONI_EMAIL.emailContatto}`,
-    IMPOSTAZIONI_EMAIL.firma,
+    copy.phase3Note,
+    '',
+    `Contact: ${IMPOSTAZIONI_EMAIL.emailContatto}`,
+    copy.teamName,
   ].join('\n');
 
   return { subject, html, text };
@@ -256,9 +439,10 @@ export async function inviaEmailConfermaResend(params: {
   booking: BookingRecord;
   suite: Suite;
   location?: SuiteLocation;
+  lang?: AppLanguage;
 }): Promise<SendConfirmationEmailResult> {
-  const { booking, suite, location } = params;
-  const generated = generaEmailConferma({ booking, suite, location });
+  const { booking, suite, location, lang } = params;
+  const generated = generaEmailConferma({ booking, suite, location, lang });
   const recipient = booking.guestEmail?.trim();
 
   if (!recipient) {
@@ -276,21 +460,28 @@ export async function inviaEmailConfermaResend(params: {
     ''
   ).trim();
 
-  const hostSubject = `[Modo Stays] Nuova prenotazione — ${suite.name} (${booking.checkIn} / ${booking.checkOut})`;
+  const monthlyRate = booking.monthlyRateEur ?? suite.monthlyPriceEur ?? 900;
+  const depositAmount = booking.depositEur ?? monthlyRate * (suite.depositMonths || 1);
+  const hostSubject = `[Modo Stays] ${
+    booking.paymentStatus === 'requested' ? 'Nuova candidatura' : 'Soggiorno confermato'
+  } — ${suite.name} (${booking.checkIn} / ${booking.checkOut})`;
+
   const hostText = [
-    `Nuova prenotazione ricevuta sul sito Modo Stays!`,
+    `Modo Stays — Aggiornamento richiesta affitto medio-lungo termine`,
     '',
     `Codice: ${booking.id}`,
+    `Stato: ${booking.paymentStatus}`,
     `Suite: ${suite.name}`,
-    `Check-in: ${formattaDataItaliana(booking.checkIn)}`,
-    `Check-out: ${formattaDataItaliana(booking.checkOut)}`,
-    `Ospiti: ${booking.guestsCount}`,
-    `Totale: €${booking.totalAmountEur}`,
+    `Ingresso: ${booking.checkIn}`,
+    `Uscita: ${booking.checkOut}`,
+    `Canone mensile (spese incluse): €${monthlyRate} + Deposito €${depositAmount}`,
+    `Occupanti: ${booking.guestsCount}`,
     '',
-    `Ospite: ${booking.guestName}`,
-    `Email ospite: ${recipient}`,
+    `Richiedente: ${booking.guestName}`,
+    `Email: ${recipient}`,
     `Telefono: ${booking.guestPhone || 'Non indicato'}`,
-    `Note: ${booking.notes || 'Nessuna'}`,
+    `Motivo soggiorno: ${booking.stayPurpose || 'Non specificato'}`,
+    `Presentazione: ${booking.applicantBio || booking.notes || 'Nessuna'}`,
   ].join('\n');
 
   // 1) METODO SENZA DOMINIO: Google Apps Script / Gmail (gratis, invia a chiunque)

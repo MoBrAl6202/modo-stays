@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, MapPin } from 'lucide-react';
-import { FOTO_ALLOGGI } from '../CONTENUTI_ALLOGGI';
-import type { Suite, SuiteLocation } from '../types';
+import {
+  FOTO_ALLOGGI,
+  localizeLocation,
+  localizeSuite,
+} from '../CONTENUTI_ALLOGGI';
+import { TRANSLATIONS } from '../i18n';
+import type {
+  AppLanguage,
+  PublicCommunityUser,
+  Suite,
+  SuiteLocation,
+} from '../types';
 import { CalendarioPrenotazione } from './CalendarioPrenotazione';
 
 interface FotoSicuraProps {
@@ -49,6 +59,7 @@ export function FotoSicura({
 interface ElencoSuiteProps {
   suites: Suite[];
   locations: SuiteLocation[];
+  lang: AppLanguage;
   initialLocationFilter?: string;
   onSelectSuite: (suiteId: string) => void;
 }
@@ -56,9 +67,11 @@ interface ElencoSuiteProps {
 export function ElencoSuite({
   suites,
   locations,
+  lang,
   initialLocationFilter = 'all',
   onSelectSuite,
 }: ElencoSuiteProps) {
+  const t = TRANSLATIONS[lang];
   const [locationFilter, setLocationFilter] = useState<string>(initialLocationFilter);
 
   useEffect(() => {
@@ -79,13 +92,13 @@ export function ElencoSuite({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#E6E2DA]">
         <div className="max-w-2xl">
           <div className="text-xs text-[#666158] mb-2">
-            Modo Stays · Nizza e Milano
+            {t.suitesDirectory.kicker}
           </div>
           <h1 className="font-serif text-4xl sm:text-5xl font-medium text-[#1C1A17] leading-[1.1]">
-            Le Nostre Suite
+            {t.suitesDirectory.title}
           </h1>
           <p className="text-sm sm:text-base text-[#666158] mt-3 leading-relaxed">
-            Appartamenti progettati con cura in posizioni privilegiate. Seleziona una dimora per esplorare le fotografie, i dettagli architettonici e il calendario in tempo reale.
+            {t.suitesDirectory.subtitle}
           </p>
         </div>
 
@@ -99,7 +112,7 @@ export function ElencoSuite({
                 : 'text-[#666158] hover:text-[#1C1A17]'
             }`}
           >
-            Tutte ({suites.length})
+            {t.suitesDirectory.filterAll} ({suites.length})
           </button>
           <button
             type="button"
@@ -110,7 +123,7 @@ export function ElencoSuite({
                 : 'text-[#666158] hover:text-[#1C1A17]'
             }`}
           >
-            Nizza · Aperta
+            {t.suitesDirectory.filterNice}
           </button>
           <button
             type="button"
@@ -121,7 +134,7 @@ export function ElencoSuite({
                 : 'text-[#666158] hover:text-[#1C1A17]'
             }`}
           >
-            Milano · Ago 2027
+            {t.suitesDirectory.filterMilano}
           </button>
         </div>
       </div>
@@ -129,11 +142,14 @@ export function ElencoSuite({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {filteredSuites.map((suite) => {
           const loc = locationMap[suite.locationId];
+          const locText = loc ? localizeLocation(loc, lang) : null;
+          const suiteText = localizeSuite(suite, lang);
           const primaryImage = FOTO_ALLOGGI[suite.id]?.[0] || '';
           const isOpen = suite.status === 'open';
-          const devLabel = suite.openingDateLabel
-            ? `Apertura ${suite.openingDateLabel}`
-            : 'In Sviluppo';
+          const monthlyPrice = suite.monthlyPriceEur ?? suite.pricePerNight ?? 900;
+          const devLabel = suiteText.openingDateLabel
+            ? `${t.suitesSection.upcomingPrefix} ${suiteText.openingDateLabel}`
+            : locText?.statusLabel || 'In Development';
 
           return (
             <article
@@ -144,7 +160,7 @@ export function ElencoSuite({
               <div className="aspect-[4/3] overflow-hidden bg-[#F3F1EC]">
                 <FotoSicura
                   src={primaryImage}
-                  alt={`${suite.name} — ${loc?.city || ''}`}
+                  alt={`${suite.name} — ${locText?.city || ''}`}
                   fallbackTitle={suite.name}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 />
@@ -153,7 +169,9 @@ export function ElencoSuite({
               <div className="p-6 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-2 text-xs text-[#666158]">
-                    <span>{loc ? `${loc.city}, ${loc.country}` : suite.locationId}</span>
+                    <span>
+                      {locText ? `${locText.city}, ${locText.country}` : suite.locationId}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span
                       className={
@@ -162,7 +180,7 @@ export function ElencoSuite({
                           : 'font-semibold text-[#9A7B4F]'
                       }
                     >
-                      {isOpen ? 'Aperta' : devLabel}
+                      {isOpen ? t.suitesSection.openBadge : devLabel}
                     </span>
                   </div>
 
@@ -176,20 +194,20 @@ export function ElencoSuite({
                   </p>
 
                   <p className="text-sm text-[#4B4740] mt-3 leading-relaxed">
-                    {suite.subtitle}
+                    {suiteText.subtitle}
                   </p>
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-[#E6E2DA] flex items-center justify-between gap-4">
                   <div className="text-xs text-[#666158] tabular-nums">
                     <span className="font-serif text-xl font-medium text-[#1C1A17]">
-                      €{suite.pricePerNight}
+                      €{monthlyPrice}
                     </span>{' '}
-                    / notte · {suite.sizeSqm} m² · {suite.maxGuests} ospiti
+                    {t.suitesSection.perMonth} · {t.suitesSection.billsIncluded}
                   </div>
 
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2C3E35] group-hover:translate-x-0.5 transition-transform whitespace-nowrap shrink-0">
-                    {isOpen ? 'Dettagli' : 'Anteprima'}
+                    {isOpen ? t.suitesDirectory.details : t.suitesDirectory.preview}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -205,19 +223,30 @@ export function ElencoSuite({
 interface DettaglioSuiteProps {
   suite: Suite;
   location?: SuiteLocation;
+  lang: AppLanguage;
+  member: PublicCommunityUser | null;
+  token: string | null;
+  onAuthSuccess: (token: string, user: PublicCommunityUser) => void;
   onBack: () => void;
 }
 
 export function DettaglioSuite({
   suite,
   location,
+  lang,
+  member,
+  token,
+  onAuthSuccess,
   onBack,
 }: DettaglioSuiteProps) {
+  const t = TRANSLATIONS[lang];
+  const locText = location ? localizeLocation(location, lang) : null;
+  const suiteText = localizeSuite(suite, lang);
   const images = FOTO_ALLOGGI[suite.id] || [];
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const isOpen = suite.status === 'open';
   const openingLabel =
-    suite.openingDateLabel || location?.openingEstimate || 'Prossimamente';
+    suiteText.openingDateLabel || locText?.openingEstimate || 'August 2027';
 
   return (
     <section className="max-w-7xl mx-auto px-6 py-10 space-y-10">
@@ -228,24 +257,27 @@ export function DettaglioSuite({
           className="inline-flex items-center gap-2 text-xs font-medium text-[#666158] hover:text-[#1C1A17] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          Torna a tutte le suite
+          {t.suitesDirectory.backToAll}
         </button>
       </div>
 
       <div className="pb-6 border-b border-[#E6E2DA]">
         <div className="flex flex-wrap items-center gap-2 text-xs text-[#666158] mb-2">
-          <span>{location?.regionLabel || suite.locationId}</span>
+          <span>{locText?.regionLabel || suite.locationId}</span>
           <span aria-hidden="true">·</span>
           <span
             className={
               isOpen ? 'font-semibold text-[#2C3E35]' : 'font-semibold text-[#9A7B4F]'
             }
           >
-            {isOpen ? 'Aperta · Prenotabile ora' : `In Sviluppo · Apertura ${openingLabel}`}
+            {isOpen
+              ? t.suitesDirectory.openNow
+              : `${t.suitesDirectory.inDevelopment} ${openingLabel}`}
           </span>
           <span aria-hidden="true">·</span>
           <span className="tabular-nums">
-            {suite.sizeSqm} m² · Fino a {suite.maxGuests} ospiti · {suite.floor}
+            {suite.sizeSqm} m² · {suite.maxGuests} {t.suitesDirectory.maxGuests} ·{' '}
+            {suiteText.floor}
           </span>
         </div>
 
@@ -264,7 +296,7 @@ export function DettaglioSuite({
         <div className="lg:col-span-9 aspect-[16/10] bg-[#F3F1EC] border border-[#E6E2DA] overflow-hidden">
           <FotoSicura
             src={images[activeImageIdx] || images[0] || ''}
-            alt={`${suite.name} — Vista ${activeImageIdx + 1}`}
+            alt={`${suite.name} — ${activeImageIdx + 1}`}
             fallbackTitle={suite.name}
             className="w-full h-full object-cover"
           />
@@ -283,7 +315,7 @@ export function DettaglioSuite({
             >
               <FotoSicura
                 src={imgUrl}
-                alt={`${suite.name} miniatura ${idx + 1}`}
+                alt={`${suite.name} ${idx + 1}`}
                 fallbackTitle={suite.name}
                 className="w-full h-full object-cover"
               />
@@ -296,22 +328,22 @@ export function DettaglioSuite({
         <div className="lg:col-span-7 space-y-10">
           <div>
             <h2 className="font-serif text-3xl font-medium text-[#1C1A17]">
-              L’Esperienza della Dimora
+              {t.suitesDirectory.experienceTitle}
             </h2>
             <p className="text-base text-[#3D3A34] mt-3 leading-relaxed">
-              {suite.description}
+              {suiteText.description}
             </p>
             <p className="text-sm text-[#666158] mt-4 leading-relaxed">
-              {suite.designNotes}
+              {suiteText.designNotes}
             </p>
           </div>
 
           <div className="pt-8 border-t border-[#E6E2DA]">
             <h3 className="font-serif text-2xl font-medium text-[#1C1A17]">
-              Dotazioni & Comfort
+              {t.suitesDirectory.amenitiesTitle}
             </h3>
             <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[#3D3A34]">
-              {suite.amenities.map((item) => (
+              {suiteText.amenities.map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
                   <Check className="w-4 h-4 text-[#2C3E35] shrink-0 mt-0.5" />
                   <span>{item}</span>
@@ -320,16 +352,16 @@ export function DettaglioSuite({
             </ul>
           </div>
 
-          {location && (
+          {location && locText && (
             <div className="pt-8 border-t border-[#E6E2DA]">
               <h3 className="font-serif text-2xl font-medium text-[#1C1A17]">
-                Il Quartiere · {location.city}
+                {t.suitesDirectory.neighborhoodTitle} · {locText.city}
               </h3>
               <p className="text-sm text-[#4B4740] mt-2 leading-relaxed">
-                {location.story}
+                {locText.story}
               </p>
               <ul className="mt-4 space-y-2 text-sm text-[#666158]">
-                {location.neighborhoodHighlights.map((h) => (
+                {locText.highlights.map((h) => (
                   <li key={h} className="flex items-start gap-2">
                     <span className="text-[#2C3E35]" aria-hidden="true">
                       —
@@ -344,10 +376,10 @@ export function DettaglioSuite({
           <div className="pt-8 border-t border-[#E6E2DA] grid grid-cols-1 sm:grid-cols-2 gap-8">
             <div>
               <h3 className="font-serif text-xl font-medium text-[#1C1A17]">
-                Regole della Casa
+                {t.suitesDirectory.rulesTitle}
               </h3>
               <ul className="mt-3 space-y-2 text-xs text-[#666158]">
-                {suite.houseRules.map((r) => (
+                {suiteText.houseRules.map((r) => (
                   <li key={r}>{r}</li>
                 ))}
               </ul>
@@ -355,17 +387,24 @@ export function DettaglioSuite({
 
             <div>
               <h3 className="font-serif text-xl font-medium text-[#1C1A17]">
-                Canali di Prenotazione
+                {t.suitesDirectory.processTitle}
               </h3>
               <p className="mt-3 text-xs text-[#666158] leading-relaxed">
-                Prenotabile direttamente su Modo Stays con carta tramite Stripe oppure su Airbnb e Booking.com con calendario sincronizzato automaticamente via iCal (<span className="font-mono">.ics</span>).
+                {t.suitesDirectory.processDesc}
               </p>
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-5 lg:sticky lg:top-8">
-          <CalendarioPrenotazione suite={suite} location={location} />
+          <CalendarioPrenotazione
+            suite={suite}
+            location={location}
+            lang={lang}
+            member={member}
+            token={token}
+            onAuthSuccess={onAuthSuccess}
+          />
         </div>
       </div>
     </section>

@@ -3,16 +3,26 @@ import {
   applySuitePatch,
   buildSampleExternalIcs,
   convertiLinkMyMaps,
+  createMemberToken,
   createSeedState,
   detectConflicts,
   diffNights,
   findSuiteInState,
+  generateRandomHexKey,
   generateSuiteIcsFeed,
   hasDateOverlap,
+  hashPassword,
+  isAtLeastOneMonth,
+  isCalendarBlockingBooking,
+  isSafeIsoDate,
+  isValidEmail,
   parseIcsFeed,
   reconcileCatalogState,
   replaceChannelBookingsInState,
   syncSuiteIcsIfNeeded,
+  toPublicCommunityUser,
+  verifyMemberToken,
+  verifyPassword,
   type DatabaseState,
   type SuiteUpdatePatch,
 } from '../../shared/motore-ical-e-dati.ts';
@@ -22,7 +32,11 @@ import {
   inviaEmailConfermaResend,
 } from '../../src/EMAIL_CONFERMA.ts';
 import type {
+  AppLanguage,
   BookingRecord,
+  CommunityPost,
+  CommunityTopic,
+  CommunityUser,
   GeoCoordinates,
   SuiteLocation,
   WaitlistEntry,
@@ -37,6 +51,7 @@ interface CloudflareEnv {
   MODO_DB?: KVNamespaceLike;
   MAISON_DB?: KVNamespaceLike;
   HOST_ACCESS_CODE?: string;
+  SESSION_SECRET?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   GOOGLE_MAPS_API_KEY?: string;
@@ -87,7 +102,7 @@ async function loadState(env: CloudflareEnv): Promise<DatabaseState> {
         }
       }
     } catch {
-      // Fallback sul seed iniziale
+      // Fallback to seed state
     }
     const seed = createSeedState();
     await kv.put(KV_STATE_KEY, JSON.stringify(seed));
@@ -107,6 +122,34 @@ async function saveState(env: CloudflareEnv, state: DatabaseState): Promise<void
   } else {
     memoryFallbackState = state;
   }
+}
+
+async function getSigningKey(
+  state: DatabaseState,
+  env: CloudflareEnv
+): Promise<string> {
+  const fromEnv = (env.SESSION_SECRET || '').trim();
+  if (fromEnv.length >= 16) return fromEnv;
+  if (!state.sessionSigningKey) {
+    state.sessionSigningKey = generateRandomHexKey(32);
+    await saveState(env, state);
+  }
+  return state.sessionSigningKey;
+}
+
+async function authenticateMember(
+  request: Request,
+  state: DatabaseState,
+  env: CloudflareEnv
+): Promise<CommunityUser | null> {
+  const authHeader = request.headers.get('authorization') || '';
+  if (!authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+  const key = await getSigningKey(state, env);
+  const payload = await verifyMemberToken(token, key);
+  if (!payload) return null;
+  return (state.users || []).find((u) => u.id === payload.sub) || null;
 }
 
 function resolveAppBaseUrl(request: Request, env: CloudflareEnv): string {
@@ -160,92 +203,9 @@ async function geocodeLocationViaGoogle(
       };
     }
   } catch {
-    // Fallback su Places API lato client
+    // Fallback handled client-side
   }
   return null;
-}
-
-async function createStripeCheckoutSessionRest(params: {
-  secretKey: string;
-  customerEmail: string;
-  suiteName: string;
-  nights: number;
-  checkIn: string;
-  checkOut: string;
-  accommodationTotal: number;
-  cleaningFee: number;
-  cityTaxTotal: number;
-  bookingId: string;
-  suiteId: string;
-  successUrl: string;
-  cancelUrl: string;
-}): Promise<{ id: string; url: string }> {
-  const form = new URLSearchParams();
-  form.set('mode', 'payment');
-  form.set('customer_email', params.customerEmail);
-  form.set('success_url', params.successUrl);
-  form.set('cancel_url', params.cancelUrl);
-  form.set('metadata[bookingId]', params.bookingId);
-  form.set('metadata[suiteId]', params.suiteId);
-  form.set('metadata[checkIn]', params.checkIn);
-  form.set('metadata[checkOut]', params.checkOut);
-
-  form.set('line_items[0][price_data][currency]', 'eur');
-  form.set(
-    'line_items[0][price_data][product_data][name]',
-    `${params.suiteName} (${params.nights} ${params.nights === 1 ? 'notte' : 'notti'})`
-  );
-  form.set(
-    'line_items[0][price_data][product_data][description]',
-    `Check-in ${params.checkIn} · Check-out ${params.checkOut}`
-  );
-  form.set(
-    'line_items[0][price_data][unit_amount]',
-    String(Math.round(params.accommodationTotal * 100))
-  );
-  form.set('line_items[0][quantity]', '1');
-
-  form.set('line_items[1][price_data][currency]', 'eur');
-  form.set(
-    'line_items[1][price_data][product_data][name]',
-    'Pulizia finale e preparazione suite'
-  );
-  form.set(
-    'line_items[1][price_data][unit_amount]',
-    String(Math.round(params.cleaningFee * 100))
-  );
-  form.set('line_items[1][quantity]', '1');
-
-  form.set('line_items[2][price_data][currency]', 'eur');
-  form.set(
-    'line_items[2][price_data][product_data][name]',
-    'Tassa di soggiorno municipale'
-  );
-  form.set(
-    'line_items[2][price_data][unit_amount]',
-    String(Math.round(params.cityTaxTotal * 100))
-  );
-  form.set('line_items[2][quantity]', '1');
-
-  const resp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${params.secretKey}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: form.toString(),
-  });
-
-  const payload = (await resp.json()) as {
-    id?: string;
-    url?: string;
-    error?: { message?: string };
-  };
-
-  if (!resp.ok || !payload.url || !payload.id) {
-    throw new Error(payload.error?.message || `Stripe HTTP ${resp.status}`);
-  }
-  return { id: payload.id, url: payload.url };
 }
 
 async function verifyStripeSignature(
@@ -323,31 +283,229 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         if (found) {
           found.paymentStatus = 'paid';
           found.stripeSessionId = event.data?.object?.id;
-          if (!found.confirmationEmailSentAt && found.guestEmail) {
-            const suite = state.suites.find((s) => s.id === found.suiteId);
-            if (suite) {
-              const location = state.locations.find((l) => l.id === suite.locationId);
-              const emailRes = await inviaEmailConfermaResend({
-                gmailWebhookUrl: env.GMAIL_WEBHOOK_URL,
-                gmailWebhookSecret: env.GMAIL_WEBHOOK_SECRET,
-                resendApiKey: env.RESEND_API_KEY,
-                fromEmail: env.EMAIL_FROM,
-                hostNotificationEmail: env.HOST_NOTIFICATION_EMAIL,
-                booking: found,
-                suite,
-                location,
-              });
-              if (emailRes.sent) {
-                found.confirmationEmailSentAt = new Date().toISOString();
-              }
-            }
-          }
           await saveState(env, state);
         }
       }
     }
     return jsonResponse({ received: true });
   }
+
+  // ============================================================================
+  // MEMBER AUTHENTICATION
+  // ============================================================================
+
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    const body = (await request.json().catch(() => ({}))) as {
+      name?: string;
+      email?: string;
+      password?: string;
+      city?: string;
+      roleLabel?: string;
+      bio?: string;
+    };
+
+    const cleanName = String(body.name || '').trim();
+    const cleanEmail = String(body.email || '').trim().toLowerCase();
+    const cleanPassword = String(body.password || '');
+
+    if (cleanName.length < 2) {
+      return jsonResponse({ error: 'Please enter your full name.' }, 400);
+    }
+    if (!isValidEmail(cleanEmail)) {
+      return jsonResponse({ error: 'Please enter a valid email address.' }, 400);
+    }
+    if (cleanPassword.length < 6) {
+      return jsonResponse(
+        { error: 'Password must be at least 6 characters long.' },
+        400
+      );
+    }
+
+    const state = await loadState(env);
+    const users = (state.users ||= []);
+    if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+      return jsonResponse(
+        { error: 'An account with this email already exists. Please sign in.' },
+        409
+      );
+    }
+
+    const passwordHash = await hashPassword(cleanPassword);
+    const newUser: CommunityUser = {
+      id: `USR-${Date.now().toString(36)}-${Math.floor(100 + Math.random() * 899)}`,
+      name: cleanName.slice(0, 80),
+      email: cleanEmail,
+      passwordHash,
+      city: String(body.city || '').trim().slice(0, 80),
+      roleLabel: String(body.roleLabel || 'Relocating Member').trim().slice(0, 80),
+      bio: String(body.bio || '').trim().slice(0, 400),
+      createdAt: new Date().toISOString(),
+    };
+
+    users.push(newUser);
+    await saveState(env, state);
+
+    const token = await createMemberToken(newUser, await getSigningKey(state, env));
+    return jsonResponse({ token, user: toPublicCommunityUser(newUser) }, 201);
+  }
+
+  if (pathname === '/api/auth/login' && method === 'POST') {
+    const body = (await request.json().catch(() => ({}))) as {
+      email?: string;
+      password?: string;
+    };
+    const cleanEmail = String(body.email || '').trim().toLowerCase();
+    const cleanPassword = String(body.password || '');
+
+    if (!isValidEmail(cleanEmail) || !cleanPassword) {
+      return jsonResponse({ error: 'Enter your email and password.' }, 400);
+    }
+
+    const state = await loadState(env);
+    const found = (state.users || []).find(
+      (u) => u.email.toLowerCase() === cleanEmail
+    );
+    if (!found || !(await verifyPassword(cleanPassword, found.passwordHash))) {
+      return jsonResponse({ error: 'Invalid email or password.' }, 401);
+    }
+
+    const token = await createMemberToken(found, await getSigningKey(state, env));
+    return jsonResponse({ token, user: toPublicCommunityUser(found) });
+  }
+
+  if (pathname === '/api/auth/me' && method === 'GET') {
+    const state = await loadState(env);
+    const member = await authenticateMember(request, state, env);
+    if (!member) {
+      return jsonResponse({ error: 'Not signed in.' }, 401);
+    }
+    return jsonResponse({ user: toPublicCommunityUser(member) });
+  }
+
+  // ============================================================================
+  // MODO COMMUNITY
+  // ============================================================================
+
+  if (pathname === '/api/community/posts' && method === 'GET') {
+    const state = await loadState(env);
+    const posts = [...(state.communityPosts || [])].sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt)
+    );
+    return jsonResponse({ posts });
+  }
+
+  if (pathname === '/api/community/posts' && method === 'POST') {
+    const state = await loadState(env);
+    const member = await authenticateMember(request, state, env);
+    if (!member) {
+      return jsonResponse(
+        { error: 'Please sign in to publish in Modo Community.' },
+        401
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      cityTag?: 'nice' | 'milano' | 'general';
+      topic?: CommunityTopic;
+      title?: string;
+      body?: string;
+    };
+
+    const allowedCities = new Set(['nice', 'milano', 'general']);
+    const allowedTopics = new Set(['tips', 'work', 'housing', 'meetup']);
+    const cleanTitle = String(body.title || '').trim();
+    const cleanBody = String(body.body || '').trim();
+
+    if (cleanTitle.length < 3 || cleanBody.length < 5) {
+      return jsonResponse({ error: 'Please write a title and message.' }, 400);
+    }
+
+    const newPost: CommunityPost = {
+      id: `POST-${Date.now().toString(36).toUpperCase()}`,
+      authorId: member.id,
+      authorName: member.name,
+      authorRole:
+        member.roleLabel && member.city
+          ? `${member.roleLabel} · ${member.city}`
+          : member.roleLabel || member.city || 'Community Member',
+      cityTag: allowedCities.has(String(body.cityTag))
+        ? (body.cityTag as 'nice' | 'milano' | 'general')
+        : 'general',
+      topic: allowedTopics.has(String(body.topic))
+        ? (body.topic as CommunityTopic)
+        : 'tips',
+      title: cleanTitle.slice(0, 140),
+      body: cleanBody.slice(0, 2000),
+      replies: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    const posts = (state.communityPosts ||= []);
+    posts.unshift(newPost);
+    await saveState(env, state);
+    return jsonResponse({ post: newPost }, 201);
+  }
+
+  const communityReplyMatch = pathname.match(
+    /^\/api\/community\/posts\/([^/]+)\/replies$/
+  );
+  if (communityReplyMatch && method === 'POST') {
+    const state = await loadState(env);
+    const member = await authenticateMember(request, state, env);
+    if (!member) {
+      return jsonResponse({ error: 'Please sign in to reply.' }, 401);
+    }
+
+    const postId = decodeURIComponent(communityReplyMatch[1]);
+    const post = (state.communityPosts || []).find((p) => p.id === postId);
+    if (!post) {
+      return jsonResponse({ error: 'Post not found.' }, 404);
+    }
+
+    const body = (await request.json().catch(() => ({}))) as { body?: string };
+    const cleanBody = String(body.body || '').trim();
+    if (cleanBody.length < 2) {
+      return jsonResponse({ error: 'Reply cannot be empty.' }, 400);
+    }
+
+    const reply = {
+      id: `REP-${Date.now().toString(36).toUpperCase()}`,
+      authorId: member.id,
+      authorName: member.name,
+      authorRole: member.roleLabel || 'Community Member',
+      body: cleanBody.slice(0, 1000),
+      createdAt: new Date().toISOString(),
+    };
+
+    post.replies.push(reply);
+    await saveState(env, state);
+    return jsonResponse({ reply, post }, 201);
+  }
+
+  const communityDeleteMatch = pathname.match(/^\/api\/community\/posts\/([^/]+)$/);
+  if (communityDeleteMatch && method === 'DELETE') {
+    const state = await loadState(env);
+    const postId = decodeURIComponent(communityDeleteMatch[1]);
+    const posts = state.communityPosts || [];
+    const post = posts.find((p) => p.id === postId);
+    if (!post) {
+      return jsonResponse({ error: 'Post not found.' }, 404);
+    }
+
+    const isHost = isHostAuthorized(request, env);
+    const member = await authenticateMember(request, state, env);
+    if (!isHost && (!member || member.id !== post.authorId)) {
+      return jsonResponse({ error: 'You can only delete your own posts.' }, 403);
+    }
+
+    state.communityPosts = posts.filter((p) => p.id !== postId);
+    await saveState(env, state);
+    return jsonResponse({ deleted: true });
+  }
+
+  // ============================================================================
+  // LOCATIONS, SUITES & PUBLIC AVAILABILITY
+  // ============================================================================
 
   if (pathname === '/api/locations' && method === 'GET') {
     const state = await loadState(env);
@@ -375,12 +533,11 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     return jsonResponse({ suites: state.suites });
   }
 
-  // Disponibilita pubblica con AUTO-SYNC INTELLIGENTE ogni 15 minuti
   const availMatch = pathname.match(/^\/api\/suites\/([^/]+)\/availability$/);
   if (availMatch && method === 'GET') {
     const state = await loadState(env);
     const suite = findSuiteInState(state, decodeURIComponent(availMatch[1]));
-    if (!suite) return jsonResponse({ error: 'Suite non trovata' }, 404);
+    if (!suite) return jsonResponse({ error: 'Suite not found' }, 404);
 
     const syncOutcome = await syncSuiteIcsIfNeeded(state, suite, false);
     if (syncOutcome.mutated) {
@@ -388,7 +545,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     }
 
     const blockedRanges = state.bookings
-      .filter((b) => b.suiteId === suite.id)
+      .filter((b) => b.suiteId === suite.id && isCalendarBlockingBooking(b))
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
       .map((b) => ({
         bookingId: b.id,
@@ -407,31 +564,58 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
   if (suiteMatch && method === 'GET') {
     const state = await loadState(env);
     const suite = findSuiteInState(state, decodeURIComponent(suiteMatch[1]));
-    if (!suite) return jsonResponse({ error: 'Suite non trovata' }, 404);
+    if (!suite) return jsonResponse({ error: 'Suite not found' }, 404);
     return jsonResponse({ suite });
   }
 
-  if (pathname === '/api/bookings/checkout' && method === 'POST') {
-    const body = (await request.json()) as {
+  // ============================================================================
+  // TENANT STAY REQUEST (NON-BLOCKING)
+  // ============================================================================
+
+  if (pathname === '/api/bookings/request' && method === 'POST') {
+    const state = await loadState(env);
+    const member = await authenticateMember(request, state, env);
+    if (!member) {
+      return jsonResponse(
+        { error: 'Please create an account or sign in before submitting your request.' },
+        401
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
       suiteId?: string;
       checkIn?: string;
       checkOut?: string;
-      guestName?: string;
-      guestEmail?: string;
       guestPhone?: string;
       guestsCount?: number;
-      notes?: string;
+      stayPurpose?: string;
+      applicantBio?: string;
+      preferredLanguage?: AppLanguage;
     };
 
-    if (!body.suiteId || !body.checkIn || !body.checkOut || !body.guestName || !body.guestEmail) {
-      return jsonResponse({ error: 'Compila tutti i campi richiesti.' }, 400);
+    if (
+      !body.suiteId ||
+      !body.checkIn ||
+      !body.checkOut ||
+      !isSafeIsoDate(body.checkIn) ||
+      !isSafeIsoDate(body.checkOut)
+    ) {
+      return jsonResponse(
+        { error: 'Please select valid move-in and move-out dates.' },
+        400
+      );
     }
 
-    const state = await loadState(env);
     const suite = findSuiteInState(state, body.suiteId);
-    if (!suite) return jsonResponse({ error: 'Suite non trovata.' }, 404);
+    if (!suite) return jsonResponse({ error: 'Apartment not found.' }, 404);
     if (suite.status !== 'open') {
-      return jsonResponse({ error: 'Suite attualmente in fase di sviluppo.' }, 400);
+      return jsonResponse(
+        {
+          error:
+            'This apartment is in development. Join the waitlist for opening notifications.',
+        },
+        400
+      );
     }
 
     const syncOutcome = await syncSuiteIcsIfNeeded(state, suite, false);
@@ -440,166 +624,110 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     }
 
     const nights = diffNights(body.checkIn, body.checkOut);
-    if (nights < 1) {
-      return jsonResponse({ error: 'Seleziona almeno 1 notte.' }, 400);
+    if (!isAtLeastOneMonth(body.checkIn, body.checkOut)) {
+      return jsonResponse(
+        { error: 'Our minimum rental period is 1 month (at least 28 nights).' },
+        400
+      );
     }
+
     if (hasDateOverlap(state, suite.id, body.checkIn, body.checkOut)) {
       return jsonResponse(
-        { error: 'Una o più date selezionate risultano già occupate.' },
+        { error: 'The selected period overlaps dates already blocked by the Host.' },
         409
       );
     }
 
-    const accommodationTotal = nights * suite.pricePerNight;
-    const cityTaxTotal = nights * suite.cityTaxPerNight;
-    const totalAmountEur = accommodationTotal + suite.cleaningFee + cityTaxTotal;
-    const bookingId = `MS-${new Date().getFullYear()}-${Math.floor(
+    const cleanBio = String(body.applicantBio || '').trim();
+    if (cleanBio.length < 8) {
+      return jsonResponse(
+        { error: 'Please tell us briefly about yourself and the purpose of your stay.' },
+        400
+      );
+    }
+
+    const lang: AppLanguage =
+      body.preferredLanguage === 'fr' || body.preferredLanguage === 'it'
+        ? body.preferredLanguage
+        : 'en';
+    const monthlyRate = suite.monthlyPriceEur || 900;
+    const depositEur = monthlyRate * Math.max(1, suite.depositMonths || 1);
+    const bookingId = `REQ-${new Date().getFullYear()}-${Math.floor(
       1000 + Math.random() * 8999
     )}`;
 
-    const pendingBooking: BookingRecord = {
+    const newRequest: BookingRecord = {
       id: bookingId,
       suiteId: suite.id,
       channel: 'direct',
       checkIn: body.checkIn,
       checkOut: body.checkOut,
-      guestName: body.guestName.trim(),
-      guestEmail: body.guestEmail.trim(),
-      guestPhone: body.guestPhone?.trim() || '',
+      guestName: member.name,
+      guestEmail: member.email,
+      guestPhone: String(body.guestPhone || '').trim().slice(0, 40),
       guestsCount: Math.min(Math.max(Number(body.guestsCount) || 1, 1), suite.maxGuests),
-      totalAmountEur,
-      paymentStatus: 'pending',
-      notes: body.notes?.trim() || 'Prenotazione diretta dal sito Modo Stays',
+      totalAmountEur: monthlyRate,
+      monthlyRateEur: monthlyRate,
+      depositEur,
+      stayPurpose: String(body.stayPurpose || 'Relocation / Work').trim().slice(0, 120),
+      applicantBio: cleanBio.slice(0, 1000),
+      userId: member.id,
+      preferredLanguage: lang,
+      paymentStatus: 'requested',
+      notes: `${String(body.stayPurpose || '').trim()} — ${cleanBio.slice(0, 200)}`,
       createdAt: new Date().toISOString(),
     };
 
-    state.bookings.push(pendingBooking);
-    await saveState(env, state);
+    state.bookings.push(newRequest);
 
-    if (env.STRIPE_SECRET_KEY) {
-      try {
-        const baseUrl = resolveAppBaseUrl(request, env);
-        const session = await createStripeCheckoutSessionRest({
-          secretKey: env.STRIPE_SECRET_KEY,
-          customerEmail: body.guestEmail.trim(),
-          suiteName: suite.name,
-          nights,
-          checkIn: body.checkIn,
-          checkOut: body.checkOut,
-          accommodationTotal,
-          cleaningFee: suite.cleaningFee,
-          cityTaxTotal,
-          bookingId,
-          suiteId: suite.id,
-          successUrl: `${baseUrl}/?bookingSuccess=${bookingId}&suite=${suite.id}`,
-          cancelUrl: `${baseUrl}/?bookingCancelled=${bookingId}&suite=${suite.id}`,
-        });
-        return jsonResponse({
-          mode: 'stripe_live',
-          checkoutUrl: session.url,
-          booking: pendingBooking,
-          breakdown: {
-            nights,
-            accommodationTotal,
-            cleaningFee: suite.cleaningFee,
-            cityTaxTotal,
-            totalAmountEur,
-          },
-        });
-      } catch (err) {
-        state.bookings = state.bookings.filter((b) => b.id !== bookingId);
-        await saveState(env, state);
-        const msg = err instanceof Error ? err.message : 'Errore Stripe';
-        return jsonResponse({ error: `Errore Stripe: ${msg}` }, 502);
-      }
-    }
-
-    return jsonResponse({
-      mode: 'stripe_sandbox',
-      booking: pendingBooking,
-      breakdown: {
-        nights,
-        accommodationTotal,
-        cleaningFee: suite.cleaningFee,
-        cityTaxTotal,
-        totalAmountEur,
-      },
+    const location = state.locations.find((l) => l.id === suite.locationId);
+    const emailStatus = await inviaEmailConfermaResend({
+      gmailWebhookUrl: env.GMAIL_WEBHOOK_URL,
+      gmailWebhookSecret: env.GMAIL_WEBHOOK_SECRET,
+      resendApiKey: env.RESEND_API_KEY,
+      fromEmail: env.EMAIL_FROM,
+      hostNotificationEmail: env.HOST_NOTIFICATION_EMAIL,
+      booking: newRequest,
+      suite,
+      location,
+      lang,
     });
-  }
 
-  if (pathname === '/api/bookings/confirm-sandbox' && method === 'POST') {
-    const body = (await request.json()) as { bookingId?: string; cardLast4?: string };
-    if (!body.bookingId) return jsonResponse({ error: 'ID prenotazione mancante.' }, 400);
-    const state = await loadState(env);
-    const found = state.bookings.find((b) => b.id === body.bookingId);
-    if (!found) return jsonResponse({ error: 'Prenotazione non trovata.' }, 404);
-    found.paymentStatus = 'paid';
-    found.stripeSessionId = `cs_sandbox_${body.cardLast4 || '4242'}_${Date.now()}`;
-
-    const suite = state.suites.find((s) => s.id === found.suiteId);
-    const location = suite
-      ? state.locations.find((l) => l.id === suite.locationId)
-      : undefined;
-
-    let emailStatus: { sent: boolean; reason?: string; recipient?: string } = {
-      sent: false,
-      reason: 'missing_suite',
-      recipient: found.guestEmail,
-    };
-    if (suite) {
-      emailStatus = await inviaEmailConfermaResend({
-        gmailWebhookUrl: env.GMAIL_WEBHOOK_URL,
-        gmailWebhookSecret: env.GMAIL_WEBHOOK_SECRET,
-        resendApiKey: env.RESEND_API_KEY,
-        fromEmail: env.EMAIL_FROM,
-        hostNotificationEmail: env.HOST_NOTIFICATION_EMAIL,
-        booking: found,
-        suite,
-        location,
-      });
-      if (emailStatus.sent) {
-        found.confirmationEmailSentAt = new Date().toISOString();
-      }
+    if (emailStatus.sent) {
+      newRequest.confirmationEmailSentAt = new Date().toISOString();
     }
 
     await saveState(env, state);
-    return jsonResponse({ booking: found, emailStatus });
-  }
-
-  const pendingMatch = pathname.match(/^\/api\/bookings\/pending\/([^/]+)$/);
-  if (pendingMatch && method === 'DELETE') {
-    const state = await loadState(env);
-    const id = decodeURIComponent(pendingMatch[1]);
-    const before = state.bookings.length;
-    state.bookings = state.bookings.filter(
-      (b) => !(b.id === id && b.paymentStatus === 'pending')
+    return jsonResponse(
+      {
+        booking: newRequest,
+        nights,
+        calendarBlocked: false,
+        emailStatus,
+      },
+      201
     );
-    if (state.bookings.length === before) {
-      return jsonResponse({ error: 'Prenotazione in attesa non trovata.' }, 404);
-    }
-    await saveState(env, state);
-    return jsonResponse({ removed: true });
   }
 
   if (pathname === '/api/waitlist' && method === 'POST') {
-    const body = (await request.json()) as {
+    const body = (await request.json().catch(() => ({}))) as {
       locationId?: string;
       suiteId?: string;
       name?: string;
       email?: string;
       preferredPeriod?: string;
     };
-    if (!body.locationId || !body.name || !body.email || !body.email.includes('@')) {
-      return jsonResponse({ error: 'Inserisci nome e email validi.' }, 400);
+    if (!body.locationId || !body.name || !body.email || !isValidEmail(body.email)) {
+      return jsonResponse({ error: 'Please enter a valid name and email address.' }, 400);
     }
     const state = await loadState(env);
     const entry: WaitlistEntry = {
       id: `WL-${Date.now().toString(36)}`,
       locationId: body.locationId,
       suiteId: body.suiteId,
-      name: body.name.trim(),
-      email: body.email.trim(),
-      preferredPeriod: body.preferredPeriod?.trim() || '',
+      name: body.name.trim().slice(0, 80),
+      email: body.email.trim().toLowerCase(),
+      preferredPeriod: body.preferredPeriod?.trim().slice(0, 120) || '',
       createdAt: new Date().toISOString(),
     };
     state.waitlist.push(entry);
@@ -627,17 +755,17 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
   }
 
   if (pathname === '/api/host/auth' && method === 'POST') {
-    const body = (await request.json()) as { code?: string };
+    const body = (await request.json().catch(() => ({}))) as { code?: string };
     const expected = env.HOST_ACCESS_CODE || '2026';
     if (String(body.code || '') === expected) {
       return jsonResponse({ authenticated: true });
     }
-    return jsonResponse({ error: 'Codice proprietario non valido.' }, 401);
+    return jsonResponse({ error: 'Invalid owner passcode.' }, 401);
   }
 
   if (pathname.startsWith('/api/host/')) {
     if (!isHostAuthorized(request, env)) {
-      return jsonResponse({ error: 'Accesso Host non autorizzato.' }, 401);
+      return jsonResponse({ error: 'Host access unauthorized.' }, 401);
     }
 
     if (pathname === '/api/host/calendar' && method === 'GET') {
@@ -682,7 +810,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
 
     if (pathname === '/api/host/map-url' && method === 'PUT') {
       const state = await loadState(env);
-      const body = (await request.json()) as { mapEmbedUrl?: string };
+      const body = (await request.json().catch(() => ({}))) as { mapEmbedUrl?: string };
       state.mapEmbedUrl = convertiLinkMyMaps(body.mapEmbedUrl || '');
       await saveState(env, state);
       return jsonResponse({ mapEmbedUrl: state.mapEmbedUrl });
@@ -692,8 +820,8 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     if (hostSuiteEditMatch && method === 'PUT') {
       const state = await loadState(env);
       const suite = findSuiteInState(state, decodeURIComponent(hostSuiteEditMatch[1]));
-      if (!suite) return jsonResponse({ error: 'Suite non trovata.' }, 404);
-      const patch = (await request.json()) as SuiteUpdatePatch;
+      if (!suite) return jsonResponse({ error: 'Suite not found.' }, 404);
+      const patch = (await request.json().catch(() => ({}))) as SuiteUpdatePatch;
       applySuitePatch(suite, patch || {});
       await saveState(env, state);
       return jsonResponse({ suite });
@@ -703,8 +831,8 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     if (icsConfigMatch && method === 'PUT') {
       const state = await loadState(env);
       const suite = findSuiteInState(state, decodeURIComponent(icsConfigMatch[1]));
-      if (!suite) return jsonResponse({ error: 'Suite non trovata.' }, 404);
-      const body = (await request.json()) as {
+      if (!suite) return jsonResponse({ error: 'Suite not found.' }, 404);
+      const body = (await request.json().catch(() => ({}))) as {
         airbnbIcsUrl?: string;
         bookingIcsUrl?: string;
       };
@@ -718,10 +846,10 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     if (syncMatch && method === 'POST') {
       const state = await loadState(env);
       const suite = findSuiteInState(state, decodeURIComponent(syncMatch[1]));
-      if (!suite) return jsonResponse({ error: 'Suite non trovata.' }, 404);
+      if (!suite) return jsonResponse({ error: 'Suite not found.' }, 404);
       if (!suite.airbnbIcsUrl && !suite.bookingIcsUrl) {
         return jsonResponse(
-          { error: 'Inserisci almeno un link .ics prima di sincronizzare.' },
+          { error: 'Enter at least one .ics link first.' },
           400
         );
       }
@@ -739,9 +867,9 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     if (rawImportMatch && method === 'POST') {
       const state = await loadState(env);
       const suite = findSuiteInState(state, decodeURIComponent(rawImportMatch[1]));
-      if (!suite) return jsonResponse({ error: 'Suite non trovata.' }, 404);
+      if (!suite) return jsonResponse({ error: 'Suite not found.' }, 404);
 
-      const body = (await request.json()) as {
+      const body = (await request.json().catch(() => ({}))) as {
         channel?: 'airbnb' | 'booking';
         rawIcs?: string;
         sampleMode?: boolean;
@@ -751,7 +879,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
       };
 
       if (body.channel !== 'airbnb' && body.channel !== 'booking') {
-        return jsonResponse({ error: 'Specifica airbnb o booking.' }, 400);
+        return jsonResponse({ error: 'Specify airbnb or booking.' }, 400);
       }
 
       const icsToParse = body.sampleMode
@@ -760,12 +888,12 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
             body.channel,
             body.sampleCheckIn || '2026-12-18',
             body.sampleCheckOut || '2026-12-22',
-            body.sampleGuest || 'Ospite Test'
+            body.sampleGuest || 'Test Resident'
           )
         : body.rawIcs || '';
 
       if (!icsToParse.includes('BEGIN:VCALENDAR')) {
-        return jsonResponse({ error: 'Contenuto .ics non valido.' }, 400);
+        return jsonResponse({ error: 'Invalid .ics content.' }, 400);
       }
 
       const parsed = parseIcsFeed(icsToParse);
@@ -787,14 +915,21 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
     }
 
     if (pathname === '/api/host/blocks' && method === 'POST') {
-      const body = (await request.json()) as {
+      const body = (await request.json().catch(() => ({}))) as {
         suiteId?: string;
         checkIn?: string;
         checkOut?: string;
         notes?: string;
       };
-      if (!body.suiteId || !body.checkIn || !body.checkOut || body.checkOut <= body.checkIn) {
-        return jsonResponse({ error: 'Date o suite non valide.' }, 400);
+      if (
+        !body.suiteId ||
+        !body.checkIn ||
+        !body.checkOut ||
+        !isSafeIsoDate(body.checkIn) ||
+        !isSafeIsoDate(body.checkOut) ||
+        body.checkOut <= body.checkIn
+      ) {
+        return jsonResponse({ error: 'Invalid dates or apartment.' }, 400);
       }
       const state = await loadState(env);
       const block: BookingRecord = {
@@ -803,16 +938,58 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         channel: 'manual',
         checkIn: body.checkIn,
         checkOut: body.checkOut,
-        guestName: body.notes?.trim() || 'Blocco manuale proprietario',
+        guestName: body.notes?.trim() || 'Host Manual Calendar Block',
         guestsCount: 0,
         totalAmountEur: 0,
         paymentStatus: 'blocked',
-        notes: body.notes?.trim() || 'Chiusura calendario gestita dal proprietario',
+        notes: body.notes?.trim() || 'Blocked manually by owner',
         createdAt: new Date().toISOString(),
       };
       state.bookings.push(block);
       await saveState(env, state);
       return jsonResponse({ block, conflicts: detectConflicts(state) }, 201);
+    }
+
+    const approveMatch = pathname.match(/^\/api\/host\/bookings\/([^/]+)\/approve$/);
+    if (approveMatch && method === 'POST') {
+      const id = decodeURIComponent(approveMatch[1]);
+      const state = await loadState(env);
+      const found = state.bookings.find((b) => b.id === id);
+      if (!found) return jsonResponse({ error: 'Request not found.' }, 404);
+      found.paymentStatus = 'paid';
+
+      const suite = state.suites.find((s) => s.id === found.suiteId);
+      const location = suite
+        ? state.locations.find((l) => l.id === suite.locationId)
+        : undefined;
+
+      let emailStatus: { sent: boolean; reason?: string; recipient?: string } = {
+        sent: false,
+        recipient: found.guestEmail,
+      };
+      if (suite && found.guestEmail) {
+        emailStatus = await inviaEmailConfermaResend({
+          gmailWebhookUrl: env.GMAIL_WEBHOOK_URL,
+          gmailWebhookSecret: env.GMAIL_WEBHOOK_SECRET,
+          resendApiKey: env.RESEND_API_KEY,
+          fromEmail: env.EMAIL_FROM,
+          hostNotificationEmail: env.HOST_NOTIFICATION_EMAIL,
+          booking: found,
+          suite,
+          location,
+          lang: found.preferredLanguage || 'en',
+        });
+        if (emailStatus.sent) {
+          found.confirmationEmailSentAt = new Date().toISOString();
+        }
+      }
+
+      await saveState(env, state);
+      return jsonResponse({
+        booking: found,
+        emailStatus,
+        conflicts: detectConflicts(state),
+      });
     }
 
     const sendEmailMatch = pathname.match(
@@ -822,15 +999,15 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
       const id = decodeURIComponent(sendEmailMatch[1]);
       const state = await loadState(env);
       const found = state.bookings.find((b) => b.id === id);
-      if (!found) return jsonResponse({ error: 'Prenotazione non trovata.' }, 404);
+      if (!found) return jsonResponse({ error: 'Record not found.' }, 404);
       if (!found.guestEmail) {
         return jsonResponse(
-          { error: 'Questa prenotazione non contiene un indirizzo email ospite.' },
+          { error: 'No applicant email address on this record.' },
           400
         );
       }
       const suite = state.suites.find((s) => s.id === found.suiteId);
-      if (!suite) return jsonResponse({ error: 'Suite collegata non trovata.' }, 404);
+      if (!suite) return jsonResponse({ error: 'Apartment not found.' }, 404);
       const location = state.locations.find((l) => l.id === suite.locationId);
       const emailStatus = await inviaEmailConfermaResend({
         gmailWebhookUrl: env.GMAIL_WEBHOOK_URL,
@@ -841,6 +1018,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         booking: found,
         suite,
         location,
+        lang: found.preferredLanguage || 'en',
       });
       if (emailStatus.sent) {
         found.confirmationEmailSentAt = new Date().toISOString();
@@ -860,9 +1038,9 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         ''
       ).trim();
 
-      if (!targetEmail || !targetEmail.includes('@')) {
+      if (!targetEmail || !isValidEmail(targetEmail)) {
         return jsonResponse(
-          { error: 'Inserisci un indirizzo email valido su cui fare il test.' },
+          { error: 'Enter a valid email address for the test.' },
           400
         );
       }
@@ -870,7 +1048,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
       const state = await loadState(env);
       const suite = state.suites.find((s) => s.status === 'open') || state.suites[0];
       if (!suite) {
-        return jsonResponse({ error: 'Nessuna suite disponibile per il test.' }, 404);
+        return jsonResponse({ error: 'No suite available for testing.' }, 404);
       }
       const location = state.locations.find((l) => l.id === suite.locationId);
 
@@ -878,17 +1056,18 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         id: `TEST-${new Date().getFullYear()}`,
         suiteId: suite.id,
         channel: 'direct',
-        checkIn: '2027-05-10',
-        checkOut: '2027-05-13',
-        guestName: 'Ospite Test Modo Stays',
+        checkIn: '2027-05-01',
+        checkOut: '2027-06-01',
+        guestName: 'Test Applicant Modo Stays',
         guestEmail: targetEmail,
         guestPhone: '+39 000 000 0000',
-        guestsCount: 2,
-        totalAmountEur:
-          suite.pricePerNight * 3 + suite.cleaningFee + suite.cityTaxPerNight * 3,
-        paymentStatus: 'paid',
-        stripeSessionId: 'cs_sandbox_test',
-        notes: 'Email diagnostica inviata dall’Area Host',
+        guestsCount: 1,
+        totalAmountEur: suite.monthlyPriceEur,
+        monthlyRateEur: suite.monthlyPriceEur,
+        depositEur: suite.monthlyPriceEur * (suite.depositMonths || 1),
+        paymentStatus: 'requested',
+        preferredLanguage: 'en',
+        notes: 'Diagnostic test email sent from Host Area',
         createdAt: new Date().toISOString(),
       };
 
@@ -901,6 +1080,7 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
         booking: testBooking,
         suite,
         location,
+        lang: 'en',
       });
 
       const emailProvider = env.GMAIL_WEBHOOK_URL
@@ -929,12 +1109,12 @@ export async function onRequest(context: PagesEventContext): Promise<Response> {
       const before = state.bookings.length;
       state.bookings = state.bookings.filter((b) => b.id !== id);
       if (state.bookings.length === before) {
-        return jsonResponse({ error: 'Prenotazione non trovata.' }, 404);
+        return jsonResponse({ error: 'Record not found.' }, 404);
       }
       await saveState(env, state);
       return jsonResponse({ deleted: true, conflicts: detectConflicts(state) });
     }
   }
 
-  return jsonResponse({ error: 'Endpoint non trovato.' }, 404);
+  return jsonResponse({ error: 'Endpoint not found.' }, 404);
 }

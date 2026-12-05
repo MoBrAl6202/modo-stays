@@ -12,11 +12,13 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { ArrowRight, Compass, ExternalLink, MapPin } from 'lucide-react';
-import { BRAND_INFO } from '../CONTENUTI_ALLOGGI';
-import type { GeoCoordinates, SuiteLocation } from '../types';
+import { BRAND_INFO, localizeLocation } from '../CONTENUTI_ALLOGGI';
+import { TRANSLATIONS } from '../i18n';
+import type { AppLanguage, GeoCoordinates, SuiteLocation } from '../types';
 
 interface MappaDestinazioniProps {
   locations: SuiteLocation[];
+  lang: AppLanguage;
   hasApiKey: boolean;
   mapEmbedUrl?: string;
   onSelectLocationAction: (locationId: string) => void;
@@ -50,6 +52,7 @@ function normalizeMyMapsEmbedUrl(rawUrl: string): {
 
 interface LocationMarkerProps {
   location: SuiteLocation;
+  lang: AppLanguage;
   coordinates: GeoCoordinates;
   isSelected: boolean;
   isInfoOpen: boolean;
@@ -60,6 +63,7 @@ interface LocationMarkerProps {
 
 function LocationMarkerWithInfo({
   location,
+  lang,
   coordinates,
   isSelected,
   isInfoOpen,
@@ -69,13 +73,15 @@ function LocationMarkerWithInfo({
 }: LocationMarkerProps) {
   const [markerRef, marker] = useAdvancedMarkerRef();
   const isOpen = location.status === 'open';
+  const locText = localizeLocation(location, lang);
+  const t = TRANSLATIONS[lang];
 
   return (
     <>
       <AdvancedMarker
         ref={markerRef}
         position={{ lat: coordinates.lat, lng: coordinates.lng }}
-        title={`${location.city} — ${location.address}`}
+        title={`${locText.city} — ${location.address}`}
         onClick={() => onMarkerClick(location.id)}
       >
         <Pin
@@ -84,7 +90,7 @@ function LocationMarkerWithInfo({
           glyphColor="#FAF9F6"
           scale={isSelected ? 1.25 : 1.05}
         >
-          {location.city.charAt(0)}
+          {locText.city.charAt(0)}
         </Pin>
       </AdvancedMarker>
 
@@ -96,7 +102,7 @@ function LocationMarkerWithInfo({
         >
           <div className="p-1 text-[#1C1A17] font-sans">
             <div className="flex items-center gap-2 text-xs text-[#666158] mb-1">
-              <span>{location.country}</span>
+              <span>{locText.country}</span>
               <span aria-hidden="true">·</span>
               <span
                 className={
@@ -105,24 +111,24 @@ function LocationMarkerWithInfo({
                     : 'font-semibold text-[#9A7B4F]'
                 }
               >
-                {location.statusLabel}
+                {locText.statusLabel}
               </span>
             </div>
             <h4 className="font-serif text-lg font-semibold leading-snug text-[#1C1A17]">
-              {location.city}
+              {locText.city}
             </h4>
             <p className="text-xs text-[#4B4740] mt-0.5">
               {location.address} · {location.postalCity}
             </p>
             <p className="text-xs text-[#666158] mt-2 leading-relaxed">
-              {location.headline}
+              {locText.headline}
             </p>
             <button
               type="button"
               onClick={() => onActionClick(location.id)}
               className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2C3E35] hover:text-[#1A2620] underline underline-offset-4 cursor-pointer"
             >
-              {isOpen ? 'Esplora le suite disponibili' : 'Vedi progetto e lista d’attesa'}
+              {isOpen ? t.destinations.viewSuites : t.destinations.previewCity}
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -240,6 +246,7 @@ function PlacesGeocodeResolver({
 
 function GoogleJsMapFallback({
   locations,
+  lang,
   hasApiKey,
   selectedId,
   openInfoId,
@@ -249,6 +256,7 @@ function GoogleJsMapFallback({
   onActionClick,
 }: {
   locations: SuiteLocation[];
+  lang: AppLanguage;
   hasApiKey: boolean;
   selectedId: string | null;
   openInfoId: string | null;
@@ -257,6 +265,7 @@ function GoogleJsMapFallback({
   onCloseInfo: () => void;
   onActionClick: (id: string) => void;
 }) {
+  const t = TRANSLATIONS[lang];
   const [coordsById, setCoordsById] = useState<Record<string, GeoCoordinates>>(() => {
     const initial: Record<string, GeoCoordinates> = {};
     for (const loc of locations) {
@@ -295,11 +304,8 @@ function GoogleJsMapFallback({
       <div className="h-full w-full flex flex-col items-center justify-center p-8 text-center">
         <MapPin className="w-8 h-8 text-[#666158] mb-3" />
         <h4 className="font-serif text-xl text-[#1C1A17]">
-          Mappa interattiva non configurata
+          Interactive Map
         </h4>
-        <p className="text-sm text-[#666158] max-w-md mt-2 leading-relaxed">
-          Inserisci il link Google My Maps in Area Host → Alloggi & Prezzi oppure nel file src/CONTENUTI_ALLOGGI.ts.
-        </p>
       </div>
     );
   }
@@ -308,7 +314,7 @@ function GoogleJsMapFallback({
     <div className="h-full w-full relative">
       {!isLoaded && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#F3F1EC] text-sm text-[#666158]">
-          Caricamento mappa interattiva...
+          {t.destinations.loading}
         </div>
       )}
       <GoogleMap
@@ -340,6 +346,7 @@ function GoogleJsMapFallback({
             <LocationMarkerWithInfo
               key={loc.id}
               location={loc}
+              lang={lang}
               coordinates={coords}
               isSelected={selectedId === loc.id}
               isInfoOpen={openInfoId === loc.id}
@@ -356,10 +363,12 @@ function GoogleJsMapFallback({
 
 export function MappaDestinazioni({
   locations,
+  lang,
   hasApiKey,
   mapEmbedUrl,
   onSelectLocationAction,
 }: MappaDestinazioniProps) {
+  const t = TRANSLATIONS[lang];
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [openInfoId, setOpenInfoId] = useState<string | null>(null);
   const [overviewTrigger, setOverviewTrigger] = useState(0);
@@ -399,6 +408,7 @@ export function MappaDestinazioni({
           {locations.map((loc) => {
             const isOpen = loc.status === 'open';
             const isSelected = selectedId === loc.id;
+            const locText = localizeLocation(loc, lang);
 
             return (
               <div
@@ -420,7 +430,7 @@ export function MappaDestinazioni({
               >
                 <div className="flex items-center justify-between gap-3 text-xs text-[#666158] mb-1.5">
                   <div className="flex items-center gap-2">
-                    <span>{loc.regionLabel}</span>
+                    <span>{locText.regionLabel}</span>
                     <span aria-hidden="true">·</span>
                     <span
                       className={
@@ -429,25 +439,25 @@ export function MappaDestinazioni({
                           : 'font-semibold text-[#9A7B4F]'
                       }
                     >
-                      {loc.statusLabel}
+                      {locText.statusLabel}
                     </span>
                   </div>
                   <MapPin className="w-4 h-4 shrink-0 text-[#666158]" />
                 </div>
 
                 <h3 className="font-serif text-2xl font-medium text-[#1C1A17]">
-                  {loc.city}
+                  {locText.city}
                 </h3>
                 <p className="text-xs font-medium text-[#3D3A34] mt-1">
                   {loc.address} — {loc.postalCity}
                 </p>
                 <p className="text-xs text-[#666158] mt-2.5 leading-relaxed">
-                  {loc.story}
+                  {locText.story}
                 </p>
 
                 <div className="mt-3.5 pt-3 border-t border-[#E6E2DA] flex items-center justify-between gap-4">
                   <span className="text-[11px] text-[#666158]">
-                    {isSelected ? 'Centrata sulla mappa' : 'Clicca per centrare sulla mappa'}
+                    {isSelected ? t.destinations.focusedOnMap : t.destinations.clickToFocus}
                   </span>
                   <button
                     type="button"
@@ -457,7 +467,9 @@ export function MappaDestinazioni({
                     }}
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2C3E35] hover:text-[#1A2620] underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {isOpen ? `Vedi Suite a ${loc.city}` : `Anteprima ${loc.city}`}
+                    {isOpen
+                      ? t.destinations.viewSuites
+                      : `${t.destinations.previewCity}`}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -472,7 +484,7 @@ export function MappaDestinazioni({
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium border border-[#D8D3C8] text-[#1C1A17] bg-[#FFFFFF] hover:bg-[#F3F1EC] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Compass className="w-4 h-4 text-[#666158]" />
-          Vista d’Insieme Europa
+          {t.destinations.viewAllEurope}
         </button>
       </div>
 
@@ -483,7 +495,7 @@ export function MappaDestinazioni({
               <iframe
                 key={iframeSrc}
                 src={iframeSrc}
-                title="Mappa Destinazioni Modo Stays"
+                title="Modo Stays Destinations Map"
                 className="w-full h-full border-0"
                 loading="lazy"
                 allowFullScreen
@@ -493,8 +505,13 @@ export function MappaDestinazioni({
             <div className="px-4 py-2.5 bg-[#FFFFFF] border-t border-[#E6E2DA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#666158]">
               <span>
                 {selectedId
-                  ? `Focus su ${locations.find((l) => l.id === selectedId)?.city || ''}`
-                  : 'Mappa interattiva Google My Maps — Modo Stays'}
+                  ? `${t.destinations.focusPrefix} ${
+                      localizeLocation(
+                        locations.find((l) => l.id === selectedId)!,
+                        lang
+                      )?.city || ''
+                    }`
+                  : t.destinations.mapCaption}
               </span>
               {viewerUrl && (
                 <a
@@ -503,7 +520,7 @@ export function MappaDestinazioni({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 font-medium text-[#2C3E35] hover:text-[#1A2620] underline underline-offset-4"
                 >
-                  Apri su Google Maps
+                  {t.destinations.openOnMaps}
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               )}
@@ -512,6 +529,7 @@ export function MappaDestinazioni({
         ) : (
           <GoogleJsMapFallback
             locations={locations}
+            lang={lang}
             hasApiKey={hasApiKey}
             selectedId={selectedId}
             openInfoId={openInfoId}
