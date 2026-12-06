@@ -227,6 +227,11 @@ export function QrStanzaGenerator({
     return customUrl.trim();
   }, [preset, siteUrlInput, mainSiteUrl, wifiSsid, wifiPassword, wifiSecurity, customUrl]);
 
+  const clickableHttpUrl = useMemo(() => {
+    const trimmed = qrPayload.trim();
+    return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+  }, [qrPayload]);
+
   useEffect(() => {
     let cancelled = false;
     async function generate() {
@@ -311,7 +316,7 @@ export function QrStanzaGenerator({
       ctx.fillStyle = '#1C1A17';
       ctx.textAlign = 'center';
       ctx.font = '600 54px Georgia, "Times New Roman", serif';
-      ctx.fillText(BRAND_INFO.nome, width / 2, 165);
+      ctx.fillText(`${BRAND_INFO.nome} · ${BRAND_INFO.sinceLabel}`, width / 2, 165);
 
       ctx.fillStyle = '#666158';
       ctx.font = '500 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -613,7 +618,10 @@ export function QrStanzaGenerator({
               <div className="font-serif text-2xl font-semibold text-[#1C1A17]">
                 {BRAND_INFO.nome}
               </div>
-              <div className="text-xs text-[#666158] mt-1">
+              <div className="text-[11px] font-mono uppercase tracking-widest text-[#666158] mt-0.5">
+                {BRAND_INFO.sinceLabel}
+              </div>
+              <div className="text-xs text-[#666158] mt-1.5">
                 {activeSuite?.name || 'Modo Stays'}
               </div>
             </div>
@@ -649,9 +657,17 @@ export function QrStanzaGenerator({
               </div>
             )}
 
-            {preset === 'site' && qrPayload && (
-              <div className="pt-3 border-t border-[#E6E2DA] text-[11px] font-mono text-[#666158] break-all">
-                {qrPayload}
+            {clickableHttpUrl && (
+              <div className="pt-3 border-t border-[#E6E2DA] text-[11px] font-mono break-all">
+                <a
+                  href={clickableHttpUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 text-[#2C3E35] font-medium underline underline-offset-4 hover:text-[#1A2620]"
+                >
+                  <Link2 className="w-3 h-3 shrink-0" />
+                  <span>{clickableHttpUrl}</span>
+                </a>
               </div>
             )}
 

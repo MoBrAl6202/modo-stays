@@ -8,6 +8,7 @@ import type { AppLanguage, Suite, SuiteLocation } from './types';
 
 export const BRAND_INFO = {
   nome: 'Modo Stays',
+  sinceLabel: 'Since 2027',
   vision: 'Thoughtfully designed apartments. Prime locations. Effortless experiences.',
   titoloHero: 'More than a place to stay. A place to belong.',
   introduzioneHero:
@@ -27,6 +28,7 @@ export const FOTO_ALLOGGI: Record<string, string[]> = {
     '/foto-alloggi/nizza-carlone-1.jpg',
     '/foto-alloggi/hero-principale.jpg',
     '/foto-alloggi/dettaglio-ospitalita.jpg',
+    '/foto-alloggi/planimetrianizza.png',
   ],
   'beatrice-design-concept': [
     '/foto-alloggi/milano-beatrice-1.jpg',

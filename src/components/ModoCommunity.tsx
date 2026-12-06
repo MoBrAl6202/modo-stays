@@ -239,8 +239,217 @@ export function ModoCommunity({
         </button>
       </div>
 
+      {/* Top Horizontal Member Login / Profile Bar — directly above Modo Community */}
+      {!member ? (
+        <div className="border border-[#E6E2DA] bg-[#FFFFFF] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#2C3E35]">
+                <UserPlus className="w-4 h-4" />
+                <span>{t.community.loginPanelTitle}</span>
+              </div>
+              <p className="text-xs text-[#666158] mt-1 leading-relaxed">
+                {t.community.loginPanelDesc}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1 p-1 bg-[#F3F1EC] border border-[#E6E2DA] shrink-0 self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('register');
+                  setAuthError('');
+                }}
+                className={`px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  authMode === 'register'
+                    ? 'bg-[#FFFFFF] text-[#1C1A17]'
+                    : 'text-[#666158] hover:text-[#1C1A17]'
+                }`}
+              >
+                {t.booking.tabCreateAccount}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError('');
+                }}
+                className={`px-4 py-2 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  authMode === 'login'
+                    ? 'bg-[#FFFFFF] text-[#1C1A17]'
+                    : 'text-[#666158] hover:text-[#1C1A17]'
+                }`}
+              >
+                {t.booking.tabLogin}
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleAuthSubmit} className="space-y-2.5">
+            {authMode === 'register' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                <div className="lg:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#4B4740] mb-1">
+                    {t.booking.fullName}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Clara Rossi"
+                    className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#4B4740] mb-1">
+                    {t.booking.cityOrigin}
+                  </label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="London / Milan"
+                    className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#4B4740] mb-1">
+                    {t.booking.roleLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={roleLabel}
+                    onChange={(e) => setRoleLabel(e.target.value)}
+                    placeholder="Work / Study"
+                    className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#4B4740] mb-1">
+                    {t.booking.email}
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#4B4740] mb-1">
+                    {t.booking.password}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••"
+                    className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full py-2.5 px-4 bg-[#2C3E35] text-[#FAF9F6] text-xs font-medium hover:bg-[#1F2D26] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {t.booking.tabCreateAccount}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="md:col-span-5">
+                  <label className="block text-[11px] font-medium text-[#4B4740] mb-1">
+                    {t.booking.email}
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <label className="block text-[11px] font-medium text-[#4B4740] mb-1">
+                    {t.booking.password}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••"
+                    className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full py-2.5 px-4 bg-[#2C3E35] text-[#FAF9F6] text-xs font-medium hover:bg-[#1F2D26] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {t.booking.tabLogin}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {authError && <p className="text-xs text-[#B84A39]">{authError}</p>}
+          </form>
+        </div>
+      ) : (
+        <div className="border border-[#C6D5CA] bg-[#E9EFEA] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2C3E35]">
+              <UserCheck className="w-4 h-4" />
+              <span>{t.community.loggedInAs}</span>
+            </div>
+            <div className="font-serif text-lg font-medium text-[#1C1A17]">
+              {member.name}
+            </div>
+            <div className="text-xs text-[#4B4740]">{member.email}</div>
+            {(member.roleLabel || member.city) && (
+              <div className="text-[11px] text-[#666158]">
+                {member.roleLabel}
+                {member.city ? ` · ${member.city}` : ''}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 shrink-0">
+            {authEmailFeedback && (
+              <div className="flex items-center gap-1.5 text-[11px] text-[#1F2D26]">
+                <Mail className="w-3.5 h-3.5 shrink-0" />
+                <span>{authEmailFeedback}</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setAuthEmailFeedback('');
+                onSignOut();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C6D5CA] bg-[#FFFFFF] text-xs font-medium text-[#2C3E35] hover:bg-[#FAF9F6] cursor-pointer shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {t.nav.signOut}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modo Community Below: Cities List + Selected City Chat Room */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left column: Cities List + Member Access */}
+        {/* Left column: Cities List */}
         <div className="lg:col-span-4 space-y-6">
           {/* City Directory */}
           <div className="border border-[#E6E2DA] bg-[#FFFFFF] p-5 space-y-3">
@@ -300,175 +509,6 @@ export function ModoCommunity({
               })}
             </div>
           </div>
-
-          {/* Member Login / Profile */}
-          {!member ? (
-            <div className="border border-[#E6E2DA] bg-[#FFFFFF] p-6">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#2C3E35] mb-1.5">
-                <UserPlus className="w-4 h-4" />
-                <span>{t.community.loginPanelTitle}</span>
-              </div>
-              <p className="text-xs text-[#666158] leading-relaxed">
-                {t.community.loginPanelDesc}
-              </p>
-
-              <div className="grid grid-cols-2 gap-1 p-1 bg-[#F3F1EC] border border-[#E6E2DA] mt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode('register');
-                    setAuthError('');
-                  }}
-                  className={`py-2 text-xs font-medium transition-colors cursor-pointer ${
-                    authMode === 'register'
-                      ? 'bg-[#FFFFFF] text-[#1C1A17]'
-                      : 'text-[#666158] hover:text-[#1C1A17]'
-                  }`}
-                >
-                  {t.booking.tabCreateAccount}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode('login');
-                    setAuthError('');
-                  }}
-                  className={`py-2 text-xs font-medium transition-colors cursor-pointer ${
-                    authMode === 'login'
-                      ? 'bg-[#FFFFFF] text-[#1C1A17]'
-                      : 'text-[#666158] hover:text-[#1C1A17]'
-                  }`}
-                >
-                  {t.booking.tabLogin}
-                </button>
-              </div>
-
-              <form onSubmit={handleAuthSubmit} className="mt-4 space-y-3">
-                {authMode === 'register' && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-medium text-[#4B4740] mb-1">
-                        {t.booking.fullName}
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Clara Rossi"
-                        className="w-full px-3 py-2 text-sm bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-xs font-medium text-[#4B4740] mb-1">
-                          {t.booking.cityOrigin}
-                        </label>
-                        <input
-                          type="text"
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          placeholder="London / Milan"
-                          className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-[#4B4740] mb-1">
-                          {t.booking.roleLabel}
-                        </label>
-                        <input
-                          type="text"
-                          value={roleLabel}
-                          onChange={(e) => setRoleLabel(e.target.value)}
-                          placeholder="Work / Study"
-                          className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                <div>
-                  <label className="block text-xs font-medium text-[#4B4740] mb-1">
-                    {t.booking.email}
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    className="w-full px-3 py-2 text-sm bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-[#4B4740] mb-1">
-                    {t.booking.password}
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••"
-                    className="w-full px-3 py-2 text-sm bg-[#FAF9F6] border border-[#D8D3C8] focus:outline-none focus:border-[#2C3E35]"
-                  />
-                </div>
-
-                {authError && <p className="text-xs text-[#B84A39]">{authError}</p>}
-
-                <button
-                  type="submit"
-                  disabled={authSubmitting}
-                  className="w-full py-3 px-4 bg-[#2C3E35] text-[#FAF9F6] text-xs font-medium hover:bg-[#1F2D26] transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  {authMode === 'register'
-                    ? t.booking.tabCreateAccount
-                    : t.booking.tabLogin}
-                </button>
-              </form>
-            </div>
-          ) : (
-            <div className="border border-[#C6D5CA] bg-[#E9EFEA] p-5 space-y-3">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2C3E35]">
-                    <UserCheck className="w-4 h-4" />
-                    <span>{t.community.loggedInAs}</span>
-                  </div>
-                  <div className="font-serif text-xl font-medium text-[#1C1A17] mt-1">
-                    {member.name}
-                  </div>
-                  <div className="text-xs text-[#4B4740] mt-0.5">{member.email}</div>
-                  {(member.roleLabel || member.city) && (
-                    <div className="text-[11px] text-[#666158] mt-0.5">
-                      {member.roleLabel}
-                      {member.city ? ` · ${member.city}` : ''}
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthEmailFeedback('');
-                    onSignOut();
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#2C3E35] hover:underline cursor-pointer shrink-0"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  {t.nav.signOut}
-                </button>
-              </div>
-              {authEmailFeedback && (
-                <div className="pt-2.5 border-t border-[#C6D5CA] flex items-center gap-1.5 text-[11px] text-[#1F2D26]">
-                  <Mail className="w-3.5 h-3.5 shrink-0" />
-                  <span>{authEmailFeedback}</span>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Right column: Selected City Chat Room */}

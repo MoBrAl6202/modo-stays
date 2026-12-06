@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { APIProvider } from '@vis.gl/react-google-maps';
 import {
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
   LogOut,
   MapPin,
   Menu,
@@ -24,7 +22,6 @@ import {
 import { TRANSLATIONS } from './i18n';
 import type {
   AppLanguage,
-  AvailabilityBlock,
   PublicCommunityUser,
   Suite,
   SuiteLocation,
@@ -33,18 +30,6 @@ import type {
 type AppView = 'home' | 'suites' | 'suite-detail' | 'community' | 'host';
 
 const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-
-function toIsoDate(year: number, monthIndex: number, day: number): string {
-  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(
-    2,
-    '0'
-  )}`;
-}
-
-function getTodayIso(): string {
-  const now = new Date();
-  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
-}
 
 export default function App() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
@@ -91,11 +76,6 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
   const [mapEmbedUrl, setMapEmbedUrl] = useState<string>(BRAND_INFO.mappaMyMapsUrl);
   const [loadingData, setLoadingData] = useState(true);
 
-  // Live availability preview on homepage beside 5-Step Process
-  const [homeAvailBlocks, setHomeAvailBlocks] = useState<AvailabilityBlock[]>([]);
-  const [homeViewYear, setHomeViewYear] = useState<number>(() => new Date().getFullYear());
-  const [homeViewMonth, setHomeViewMonth] = useState<number>(() => new Date().getMonth());
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const suiteParam = params.get('suite');
@@ -108,10 +88,9 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
   const loadCatalog = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [locRes, suiteRes, availRes] = await Promise.all([
+      const [locRes, suiteRes] = await Promise.all([
         fetch('/api/locations'),
         fetch('/api/suites'),
-        fetch('/api/suites/carlone-lumiere/availability'),
       ]);
       if (locRes.ok) {
         const locJson = (await locRes.json()) as {
@@ -126,12 +105,6 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
       if (suiteRes.ok) {
         const suiteJson = (await suiteRes.json()) as { suites: Suite[] };
         setSuites(suiteJson.suites || []);
-      }
-      if (availRes.ok) {
-        const availJson = (await availRes.json()) as {
-          blockedRanges: AvailabilityBlock[];
-        };
-        setHomeAvailBlocks(availJson.blockedRanges || []);
       }
     } finally {
       setLoadingData(false);
@@ -207,30 +180,6 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
     return rec;
   }, [locations]);
 
-  const todayIso = useMemo(() => getTodayIso(), []);
-  const homeCalendarCells = useMemo(() => {
-    const firstDay = new Date(Date.UTC(homeViewYear, homeViewMonth, 1));
-    const daysInMonth = new Date(
-      Date.UTC(homeViewYear, homeViewMonth + 1, 0)
-    ).getUTCDate();
-    const jsDay = firstDay.getUTCDay();
-    const leadingEmpty = jsDay === 0 ? 6 : jsDay - 1;
-    const cells: Array<{ day: number | null; iso: string | null }> = [];
-    for (let i = 0; i < leadingEmpty; i += 1) {
-      cells.push({ day: null, iso: null });
-    }
-    for (let d = 1; d <= daysInMonth; d += 1) {
-      cells.push({ day: d, iso: toIsoDate(homeViewYear, homeViewMonth, d) });
-    }
-    return cells;
-  }, [homeViewYear, homeViewMonth]);
-
-  const isHomeDateBlocked = useCallback(
-    (iso: string) =>
-      homeAvailBlocks.some((b) => iso >= b.checkIn && iso < b.checkOut),
-    [homeAvailBlocks]
-  );
-
   const niceSuite = suites.find((s) => s.id === 'carlone-lumiere') || suites[0];
   const niceMonthly = niceSuite?.monthlyPriceEur ?? 900;
 
@@ -251,8 +200,13 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
             onClick={() => navigateTo('home')}
             className="text-left shrink-0 cursor-pointer group"
           >
-            <div className="font-serif text-2xl sm:text-[26px] font-semibold tracking-tight text-[#1C1A17] leading-none">
-              {BRAND_INFO.nome}
+            <div className="flex items-baseline gap-2.5 leading-none">
+              <span className="font-serif text-2xl sm:text-[26px] font-semibold tracking-tight text-[#1C1A17]">
+                {BRAND_INFO.nome}
+              </span>
+              <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-widest text-[#666158]">
+                {BRAND_INFO.sinceLabel}
+              </span>
             </div>
             <div className="text-[11px] sm:text-xs text-[#666158] mt-1 tracking-tight max-w-xs sm:max-w-md leading-snug">
               {BRAND_INFO.vision}
@@ -581,166 +535,70 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
               </div>
             </section>
 
-            {/* 3. 5-PHASE SELECTION PROCESS + LIVE CALENDAR SIDE-BY-SIDE */}
+            {/* 3. 5-PHASE SELECTION PROCESS (Clean full-width with large numbered circles) */}
             <section
               id="selection-process"
               className="border-t border-[#E6E2DA] bg-[#FFFFFF] py-16"
             >
-              <div className="max-w-7xl mx-auto px-6 space-y-10">
-                <div className="max-w-3xl">
-                  <p className="text-xs text-[#2C3E35] font-semibold uppercase tracking-wide">
-                    {t.process.label}
-                  </p>
-                  <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#1C1A17] mt-1.5">
-                    {t.process.headline}
-                  </h2>
-                  <p className="text-sm text-[#666158] mt-3 leading-relaxed">
-                    {t.process.intro}
-                  </p>
+              <div className="max-w-6xl mx-auto px-6 space-y-10">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                  <div className="max-w-3xl">
+                    <p className="text-xs text-[#2C3E35] font-semibold uppercase tracking-wide">
+                      {t.process.label}
+                    </p>
+                    <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#1C1A17] mt-1.5">
+                      {t.process.headline}
+                    </h2>
+                    <p className="text-sm text-[#666158] mt-3 leading-relaxed">
+                      {t.process.intro}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openSuiteDetail('carlone-lumiere')}
+                    className="inline-flex items-center gap-2 px-5 py-3 bg-[#2C3E35] text-[#FAF9F6] text-xs font-medium hover:bg-[#1F2D26] transition-colors whitespace-nowrap shrink-0 self-start md:self-end cursor-pointer"
+                  >
+                    {t.process.openBookingCta}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-                  {/* Left 7 cols: 5 Big Numbered Circles */}
-                  <div className="lg:col-span-7 space-y-4">
-                    {t.process.steps.map((step, idx) => (
-                      <div
-                        key={step.number}
-                        className="flex items-start gap-5 p-5 border border-[#E6E2DA] bg-[#FAF9F6]"
-                      >
-                        <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#2C3E35] text-[#FAF9F6] font-serif text-xl sm:text-2xl font-semibold flex items-center justify-center shrink-0 tabular-nums">
-                          {step.number}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="font-serif text-xl font-medium text-[#1C1A17]">
-                              {step.title}
-                            </h3>
-                            {idx === 0 && step.badge && (
-                              <button
-                                type="button"
-                                onClick={() => navigateTo('community')}
-                                className="text-xs font-semibold text-[#2C3E35] underline underline-offset-4 hover:text-[#1A2620] cursor-pointer"
-                              >
-                                {step.badge} →
-                              </button>
-                            )}
-                          </div>
-                          <p className="text-xs sm:text-sm text-[#4B4740] mt-1.5 leading-relaxed">
-                            {step.summary}
-                          </p>
-                          {step.highlight && (
-                            <p className="mt-2.5 px-3 py-2 bg-[#E9EFEA] border-l-2 border-[#2C3E35] text-xs font-medium text-[#1F2D26] leading-relaxed">
-                              {step.highlight}
-                            </p>
+                <div className="space-y-5">
+                  {t.process.steps.map((step, idx) => (
+                    <div
+                      key={step.number}
+                      className="flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-6 p-6 sm:p-7 border border-[#E6E2DA] bg-[#FAF9F6]"
+                    >
+                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#2C3E35] text-[#FAF9F6] font-serif text-2xl sm:text-3xl font-semibold flex items-center justify-center shrink-0 tabular-nums shadow-sm">
+                        {step.number}
+                      </div>
+                      <div className="flex-1 min-w-0 pt-0.5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <h3 className="font-serif text-xl sm:text-2xl font-medium text-[#1C1A17]">
+                            {step.title}
+                          </h3>
+                          {idx === 0 && step.badge && (
+                            <button
+                              type="button"
+                              onClick={() => navigateTo('community')}
+                              className="px-3.5 py-1.5 bg-[#FFFFFF] border border-[#2C3E35] text-xs font-semibold text-[#2C3E35] hover:bg-[#2C3E35] hover:text-[#FAF9F6] transition-colors cursor-pointer"
+                            >
+                              {step.badge} →
+                            </button>
                           )}
                         </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Right 5 cols: Live Availability Preview beside the 5 Steps */}
-                  <div className="lg:col-span-5 border border-[#E6E2DA] bg-[#FAF9F6] p-6 space-y-4">
-                    <div>
-                      <h3 className="font-serif text-2xl font-medium text-[#1C1A17]">
-                        {t.process.calendarCardTitle}
-                      </h3>
-                      <p className="text-xs text-[#666158] mt-1">
-                        {t.process.calendarCardSubtitle}
-                      </p>
-                    </div>
-
-                    <div className="bg-[#FFFFFF] border border-[#E6E2DA] p-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (homeViewMonth === 0) {
-                              setHomeViewMonth(11);
-                              setHomeViewYear((y) => y - 1);
-                            } else {
-                              setHomeViewMonth((m) => m - 1);
-                            }
-                          }}
-                          className="p-1.5 border border-[#E6E2DA] hover:bg-[#F3F1EC] cursor-pointer"
-                          aria-label={t.booking.prevMonth}
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <span className="font-serif text-base font-medium text-[#1C1A17]">
-                          {t.months[homeViewMonth]} {homeViewYear}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (homeViewMonth === 11) {
-                              setHomeViewMonth(0);
-                              setHomeViewYear((y) => y + 1);
-                            } else {
-                              setHomeViewMonth((m) => m + 1);
-                            }
-                          }}
-                          className="p-1.5 border border-[#E6E2DA] hover:bg-[#F3F1EC] cursor-pointer"
-                          aria-label={t.booking.nextMonth}
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-[#666158] mb-1">
-                        {t.weekdays.map((w) => (
-                          <div key={w}>{w}</div>
-                        ))}
-                      </div>
-
-                      <div className="grid grid-cols-7 gap-1">
-                        {homeCalendarCells.map((cell, idx) => {
-                          if (!cell.day || !cell.iso) {
-                            return <div key={`hempty-${idx}`} className="h-8" />;
-                          }
-                          const isPast = cell.iso < todayIso;
-                          const blocked = isHomeDateBlocked(cell.iso);
-                          return (
-                            <div
-                              key={cell.iso}
-                              className={`h-8 text-[11px] border tabular-nums flex items-center justify-center ${
-                                isPast
-                                  ? 'bg-[#F7F5F0] text-[#B8B1A3] border-transparent'
-                                  : blocked
-                                  ? 'bg-[#EFECE6] text-[#8E877B] border-transparent line-through'
-                                  : 'bg-[#FAF9F6] text-[#1C1A17] border-[#E6E2DA]'
-                              }`}
-                            >
-                              {cell.day}
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="mt-3 flex items-center gap-4 text-[11px] text-[#666158]">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-3 h-3 border border-[#E6E2DA] bg-[#FAF9F6] inline-block" />
-                          {t.process.availableLabel}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-3 h-3 bg-[#EFECE6] inline-block" />
-                          {t.process.occupiedLabel}
-                        </span>
+                        <p className="text-sm text-[#4B4740] mt-2 leading-relaxed">
+                          {step.summary}
+                        </p>
+                        {step.highlight && (
+                          <p className="mt-3 px-4 py-2.5 bg-[#E9EFEA] border-l-2 border-[#2C3E35] text-xs sm:text-sm font-medium text-[#1F2D26] leading-relaxed">
+                            {step.highlight}
+                          </p>
+                        )}
                       </div>
                     </div>
-
-                    <p className="text-[11px] text-[#4B4740] leading-relaxed">
-                      {t.process.calendarManagedNote}
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => openSuiteDetail('carlone-lumiere')}
-                      className="w-full py-3 px-5 bg-[#2C3E35] text-[#FAF9F6] text-xs font-medium hover:bg-[#1F2D26] transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      {t.process.openBookingCta}
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                  ))}
                 </div>
               </div>
             </section>
@@ -921,8 +779,13 @@ function ModoStaysShell({ quotaExceeded }: { quotaExceeded: boolean }) {
       <footer className="border-t border-[#E6E2DA] bg-[#FAF9F6] mt-16">
         <div className="max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-12 gap-8 text-xs text-[#666158]">
           <div className="md:col-span-5 space-y-2">
-            <div className="font-serif text-2xl font-medium text-[#1C1A17]">
-              {BRAND_INFO.nome}
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-serif text-2xl font-medium text-[#1C1A17]">
+                {BRAND_INFO.nome}
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-widest text-[#666158]">
+                {BRAND_INFO.sinceLabel}
+              </span>
             </div>
             <p className="text-[#2C3E35] font-medium">{BRAND_INFO.vision}</p>
             <p className="leading-relaxed max-w-sm">{t.footer.summary}</p>

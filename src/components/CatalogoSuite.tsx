@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Building2, Check, MapPin } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+} from 'lucide-react';
 import {
   FOTO_ALLOGGI,
   localizeLocation,
@@ -28,6 +36,10 @@ export function FotoSicura({
   fallbackTitle,
 }: FotoSicuraProps) {
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
 
   if (hasError || !src) {
     return (
@@ -244,6 +256,25 @@ export function DettaglioSuite({
   const suiteText = localizeSuite(suite, lang);
   const images = FOTO_ALLOGGI[suite.id] || [];
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+
+  useEffect(() => {
+    setActiveImageIdx(0);
+  }, [suite.id]);
+
+  const totalImages = images.length;
+  const currentImageSrc = images[activeImageIdx] || images[0] || '';
+  const isFloorPlan = currentImageSrc.toLowerCase().includes('planimetria');
+
+  const handlePrevImage = () => {
+    if (totalImages <= 1) return;
+    setActiveImageIdx((prev) => (prev - 1 + totalImages) % totalImages);
+  };
+
+  const handleNextImage = () => {
+    if (totalImages <= 1) return;
+    setActiveImageIdx((prev) => (prev + 1) % totalImages);
+  };
+
   const isOpen = suite.status === 'open';
   const openingLabel =
     suiteText.openingDateLabel || locText?.openingEstimate || 'August 2027';
@@ -292,35 +323,72 @@ export function DettaglioSuite({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-9 aspect-[16/10] bg-[#F3F1EC] border border-[#E6E2DA] overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-9 relative aspect-[16/10] bg-[#F3F1EC] border border-[#E6E2DA] overflow-hidden group">
           <FotoSicura
-            src={images[activeImageIdx] || images[0] || ''}
+            src={currentImageSrc}
             alt={`${suite.name} — ${activeImageIdx + 1}`}
-            fallbackTitle={suite.name}
-            className="w-full h-full object-cover"
+            fallbackTitle={
+              isFloorPlan ? `${suite.name} · planimetrianizza.png` : suite.name
+            }
+            className={`w-full h-full ${
+              isFloorPlan ? 'object-contain bg-[#FFFFFF] p-3' : 'object-cover'
+            }`}
           />
+
+          {totalImages > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrevImage}
+                aria-label="Previous photo"
+                className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 bg-[#FAF9F6]/90 hover:bg-[#FFFFFF] text-[#1C1A17] border border-[#D8D3C8] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNextImage}
+                aria-label="Next photo"
+                className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-11 sm:h-11 bg-[#FAF9F6]/90 hover:bg-[#FFFFFF] text-[#1C1A17] border border-[#D8D3C8] flex items-center justify-center shadow-sm transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+
+              <div className="absolute bottom-3 right-3 px-2.5 py-1 bg-[#1C1A17]/80 text-[#FAF9F6] font-mono text-[11px] tabular-nums">
+                {activeImageIdx + 1} / {totalImages}
+              </div>
+            </>
+          )}
         </div>
-        <div className="lg:col-span-3 grid grid-cols-3 lg:grid-cols-1 gap-4">
-          {images.map((imgUrl, idx) => (
-            <button
-              key={imgUrl}
-              type="button"
-              onClick={() => setActiveImageIdx(idx)}
-              className={`aspect-[4/3] overflow-hidden border transition-opacity cursor-pointer ${
-                activeImageIdx === idx
-                  ? 'border-[#2C3E35] opacity-100'
-                  : 'border-[#E6E2DA] opacity-70 hover:opacity-100'
-              }`}
-            >
-              <FotoSicura
-                src={imgUrl}
-                alt={`${suite.name} ${idx + 1}`}
-                fallbackTitle={suite.name}
-                className="w-full h-full object-cover"
-              />
-            </button>
-          ))}
+        <div className="lg:col-span-3 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-3">
+          {images.map((imgUrl, idx) => {
+            const thumbIsFloorPlan = imgUrl.toLowerCase().includes('planimetria');
+            return (
+              <button
+                key={imgUrl}
+                type="button"
+                onClick={() => setActiveImageIdx(idx)}
+                className={`aspect-[16/10] overflow-hidden border transition-opacity cursor-pointer bg-[#FFFFFF] ${
+                  activeImageIdx === idx
+                    ? 'border-[#2C3E35] ring-1 ring-[#2C3E35] opacity-100'
+                    : 'border-[#E6E2DA] opacity-75 hover:opacity-100'
+                }`}
+              >
+                <FotoSicura
+                  src={imgUrl}
+                  alt={`${suite.name} ${idx + 1}`}
+                  fallbackTitle={
+                    thumbIsFloorPlan ? 'planimetrianizza.png' : suite.name
+                  }
+                  className={`w-full h-full ${
+                    thumbIsFloorPlan ? 'object-contain p-1.5' : 'object-cover'
+                  }`}
+                />
+              </button>
+            );
+          })}
         </div>
       </div>
 

@@ -282,14 +282,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
         'Availability is updated manually by Modo Stays. Sending a request does not block dates immediately.',
       availableLabel: 'Available',
       occupiedLabel: 'Blocked / Occupied',
-      openBookingCta: 'Request These Dates',
+      openBookingCta: 'Check Live Calendar & Apply',
       steps: [
         {
           number: '01',
           title: 'Submit Your Request',
           summary:
-            'Create your Modo Community account, check live availability (min. 1 month stay), tell us about yourself and send your request.',
-          badge: 'Join Community',
+            'Create your account, check live availability (min. 1 month stay), tell us about yourself and send your request.',
+          badge: 'Login',
         },
         {
           number: '02',
@@ -301,19 +301,19 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
           number: '03',
           title: 'Optional Video Call',
           summary:
-            'Want to tour virtually or ask questions? Join an optional video call with our team—even while your documents are being reviewed.',
+            'Want to meet the team and ask questions? Join an optional video call with us—even while your documents are being reviewed.',
         },
         {
           number: '04',
-          title: 'Sign Contract & Deposit',
+          title: 'Contract, Countersign & 1st Month',
           summary:
-            'Approved! Review and sign the rental agreement, pay your first month (bills included) and provide the 1-month security deposit before move-in. Priority goes to the first completed contract.',
+            'Once approved, we send the contract to sign and return. We countersign and send it back—then you pay your first month (bills included). Priority goes to the first completed contract.',
         },
         {
           number: '05',
-          title: 'Enjoy Your Stay & Circular Check-Out',
+          title: 'Day 1 Condition Report, Deposit & Check-Out',
           summary:
-            'Settle in and connect with the community. At check-out, your security deposit is returned in full after a simple condition check.',
+            'On Day 1 at move-in, you sign the apartment condition report and pay the 1-month refundable security deposit. At check-out, a simple condition check completes your stay.',
           highlight:
             'Circular Economy Standard: The room and apartment must be left clean and tidy—just as you originally found them, ready for the next flatmate.',
         },
@@ -393,9 +393,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       summaryMonthlyTotal: 'Monthly total (all included)',
       summaryDeposit: 'Refundable security deposit (1 month, before move-in)',
       summaryNoTax: 'No extra city tourist tax for mid-long term contracts.',
-      accountRequiredTitle: 'Step 1 · Modo Community Account',
+      accountRequiredTitle: 'Step 1 · Your Account',
       accountRequiredDesc:
-        'Create your free account or sign in to submit your application and access the Modo Community.',
+        'Create your account or sign in to submit your application and access the Modo Community.',
       tabCreateAccount: 'Create Account',
       tabLogin: 'Sign In',
       fullName: 'Full Name',
@@ -457,7 +457,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       sendMessage: 'Send',
       filterNice: 'Nice',
       filterMilano: 'Milan',
-      signInToInteract: 'Sign in or create an account on the left to write in this city chat.',
+      signInToInteract: 'Sign in or create an account above to write in this city chat.',
       deleteMessage: 'Delete',
       emptyState: 'No messages in this city chat yet. Say hello!',
       messagesCount: 'messages',
@@ -580,14 +580,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
         'Le calendrier est géré manuellement par Modo Stays. Une demande ne bloque pas encore les dates.',
       availableLabel: 'Disponible',
       occupiedLabel: 'Bloqué / Occupé',
-      openBookingCta: 'Envoyer une Demande',
+      openBookingCta: 'Voir le Calendrier & Postuler',
       steps: [
         {
           number: '01',
           title: 'Envoyez Votre Demande',
           summary:
-            'Créez votre compte Modo Community, consultez le calendrier (séjour min. 1 mois), présentez-vous et soumettez votre demande.',
-          badge: 'Rejoindre la Communauté',
+            'Créez votre compte, consultez le calendrier (séjour min. 1 mois), présentez-vous et soumettez votre demande.',
+          badge: 'Connexion',
         },
         {
           number: '02',
@@ -599,19 +599,19 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
           number: '03',
           title: 'Appel Vidéo Optionnel',
           summary:
-            'Des questions sur l’appartement ou le quartier ? Rejoignez un appel vidéo optionnel avec notre équipe, même pendant la vérification des documents.',
+            'Envie de rencontrer notre équipe et de poser vos questions ? Rejoignez un appel vidéo optionnel avec nous, même pendant la vérification des documents.',
         },
         {
           number: '04',
-          title: 'Contrat, 1er Mois & Dépôt',
+          title: 'Contrat, Contresignature & 1er Mois',
           summary:
-            'Dossier approuvé ! Signez le bail, réglez le premier mois (charges comprises) et versez le dépôt de garantie d’1 mois avant l’entrée. Priorité au premier contrat finalisé.',
+            'Dossier approuvé ! Nous envoyons le contrat à signer et retourner. Nous le contresignons puis vous réglez le 1er mois (charges incluses). Priorité au premier contrat finalisé.',
         },
         {
           number: '05',
-          title: 'Séjour & Check-Out Circulaire',
+          title: 'État des Lieux Jour 1, Dépôt & Check-Out',
           summary:
-            'Profitez de votre séjour et échangez avec la communauté. Au départ, après un simple état des lieux, le dépôt de garantie est restitué.',
+            'Le Jour 1 à l’entrée, vous signez l’état des lieux et versez le dépôt de garantie d’1 mois. Au départ, un simple état des lieux de sortie clôture votre séjour.',
           highlight:
             'Économie circulaire : la chambre et l’appartement doivent être laissés propres et rangés, exactement comme trouvés à l’origine, prêts pour le prochain colocataire.',
         },
@@ -691,7 +691,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       summaryMonthlyTotal: 'Total mensuel (tout compris)',
       summaryDeposit: 'Dépôt de garantie remboursable (1 mois, avant entrée)',
       summaryNoTax: 'Aucune taxe de séjour journalière sur les baux mensuels.',
-      accountRequiredTitle: 'Étape 1 · Compte Modo Community',
+      accountRequiredTitle: 'Étape 1 · Votre Compte',
       accountRequiredDesc:
         'Créez votre compte ou connectez-vous pour envoyer votre demande et accéder à la communauté.',
       tabCreateAccount: 'Créer un compte',
@@ -756,7 +756,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       filterNice: 'Nice',
       filterMilano: 'Milan',
       signInToInteract:
-        'Connectez-vous ou créez un compte à gauche pour écrire dans le chat de cette ville.',
+        'Connectez-vous ou créez un compte ci-dessus pour écrire dans le chat de cette ville.',
       deleteMessage: 'Supprimer',
       emptyState: 'Aucun message dans ce chat pour le moment.',
       messagesCount: 'messages',
@@ -837,7 +837,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       suites: 'Le Suite',
       community: 'Modo Community',
       hostArea: 'Area Host',
-      applyNow: 'Fai Domanda',
+      applyNow: 'Prenota',
       signIn: 'Accedi / Registrati',
       memberBadge: 'Membro',
       signOut: 'Esci',
@@ -879,14 +879,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
         'La disponibilità è aggiornata direttamente da Modo Stays: la richiesta non blocca ancora le date.',
       availableLabel: 'Libero',
       occupiedLabel: 'Occupato / Bloccato',
-      openBookingCta: 'Invia Richiesta Soggiorno',
+      openBookingCta: 'Vedi Calendario e Prenota',
       steps: [
         {
           number: '01',
           title: 'Invia la Richiesta',
           summary:
-            'Registrati nella Modo Community, guarda la disponibilità sul calendario (minimo 1 mese), raccontaci di te e manda la domanda.',
-          badge: 'Entra in Community',
+            'Crea il tuo account, guarda la disponibilità sul calendario (minimo 1 mese), raccontaci di te e manda la domanda.',
+          badge: 'Login',
         },
         {
           number: '02',
@@ -898,19 +898,19 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
           number: '03',
           title: 'Videochiamata Facoltativa',
           summary:
-            'Vuoi conoscerci o farci domande sull’appartamento? Offriamo una videochiamata facoltativa, anche mentre controlliamo i tuoi documenti.',
+            'Vuoi conoscere il team e fare domande? Puoi partecipare a una videochiamata facoltativa con noi, anche mentre esaminiamo i tuoi documenti.',
         },
         {
           number: '04',
-          title: 'Contratto, 1° Mese e Deposito',
+          title: 'Contratto, Controfirma e 1° Mese',
           summary:
-            'Approvato! Firmi il contratto di locazione, versi la prima mensilità (spese incluse) e il deposito cauzionale di 1 mese prima dell’ingresso. Priorità a chi completa per primo il contratto.',
+            'Approvato! Ti inviamo il contratto: tu lo firmi e ce lo rimandi, noi lo controfirmiamo e te lo restituiamo—poi paghi il primo mese (spese incluse). Priorità a chi completa per primo.',
         },
         {
           number: '05',
-          title: 'Goditi il Soggiorno e Check-out Circolare',
+          title: 'Stato di Fatto Giorno 1, Deposito e Check-out',
           summary:
-            'Vivi la casa e la community. Al termine del soggiorno, dopo una semplice verifica dell’alloggio, ti restituiamo il deposito.',
+            'All’ingresso (Giorno 1) firmi lo stato di fatto della casa e versi il deposito cauzionale di 1 mensilità. Al check-out facciamo un semplice controllo delle condizioni (condition check).',
           highlight:
             'Circular Economy: la camera e l’alloggio vanno lasciati puliti e in ordine esattamente come trovati all’origine, pronti per il prossimo coinquilino.',
         },
@@ -940,7 +940,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       perMonth: '/ mese',
       billsIncluded: 'spese incluse',
       depositShort: '+ 1 mensilità di deposito cauzionale',
-      apply: 'Vedi Calendario e Richiedi',
+      apply: 'Vedi Calendario e Prenota',
       discover: 'Lista d’Attesa',
       openBadge: 'Aperta',
       upcomingPrefix: 'Apertura',
@@ -990,7 +990,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       summaryMonthlyTotal: 'Totale mensile (tutto incluso)',
       summaryDeposit: 'Deposito cauzionale rimborsabile (1 mensilità, all’ingresso)',
       summaryNoTax: 'Nessuna tassa di soggiorno turistica per contratti mensili.',
-      accountRequiredTitle: 'Fase 1 · Account Modo Community',
+      accountRequiredTitle: 'Fase 1 · Il Tuo Account',
       accountRequiredDesc:
         'Crea il tuo account o accedi per inviare la richiesta di soggiorno ed entrare nella Modo Community.',
       tabCreateAccount: 'Registrati',
@@ -1055,7 +1055,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
       filterNice: 'Nizza',
       filterMilano: 'Milano',
       signInToInteract:
-        'Accedi o registrati qui a sinistra per scrivere nella chat di questa città.',
+        'Accedi o registrati nella barra qui sopra per scrivere nella chat di questa città.',
       deleteMessage: 'Elimina',
       emptyState: 'Ancora nessun messaggio in questa chat. Scrivi per primo!',
       messagesCount: 'messaggi',

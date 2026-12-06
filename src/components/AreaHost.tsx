@@ -643,7 +643,9 @@ export function AreaHost({ lang, onCatalogUpdated }: AreaHostProps) {
         <div className="border border-[#E6E2DA] bg-[#FFFFFF] p-8">
           <div className="flex items-center gap-2 text-xs text-[#666158] mb-3">
             <Lock className="w-4 h-4 text-[#2C3E35]" />
-            <span>{BRAND_INFO.nome}</span>
+            <span>
+              {BRAND_INFO.nome} · {BRAND_INFO.sinceLabel}
+            </span>
           </div>
           <h1 className="font-serif text-3xl font-medium text-[#1C1A17]">
             {t.host.loginTitle}
@@ -696,7 +698,9 @@ export function AreaHost({ lang, onCatalogUpdated }: AreaHostProps) {
     <section className="max-w-7xl mx-auto px-6 py-10 space-y-8">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[#E6E2DA]">
         <div>
-          <div className="text-xs text-[#666158] mb-1.5">{t.host.consoleKicker}</div>
+          <div className="text-xs text-[#666158] mb-1.5">
+            {BRAND_INFO.nome} · {BRAND_INFO.sinceLabel} · {t.host.consoleKicker}
+          </div>
           <h1 className="font-serif text-4xl font-medium text-[#1C1A17]">
             {t.host.consoleTitle}
           </h1>

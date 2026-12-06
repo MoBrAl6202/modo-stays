@@ -155,7 +155,7 @@ const EMAIL_COPY: Record<AppLanguage, EmailCopyStrings> = {
       'Optional short video call with our team to answer any questions',
     ],
     phase3Note:
-      'Contract & Priority: Once approved, you sign the rental agreement and send the 1st month + 1-month security deposit before move-in. Priority is given to the first completed contract.',
+      'Contract & Priority: Once approved, we send the contract for you to sign and return; we countersign and send it back, then you pay your first month. On Day 1 at move-in, you sign the condition report and pay the 1-month security deposit. Priority goes to the first completed contract.',
     contactLine: 'For any questions, reply to this email or write to',
     signOff: 'Warm regards,',
     teamName: 'The Modo Stays Team',
@@ -191,7 +191,7 @@ const EMAIL_COPY: Record<AppLanguage, EmailCopyStrings> = {
       'Appel vidéo optionnel avec notre équipe pour échanger sur le logement',
     ],
     phase3Note:
-      'Contrat & Priorité : Après validation, vous signez le bail et réglez le 1er mois + le dépôt de garantie d’1 mois avant l’entrée. La priorité revient au premier contrat finalisé.',
+      'Contrat & Priorité : Après validation, vous signez le bail et nous le renvoyez ; nous le contresignons et vous réglez ensuite le 1er mois. Le jour de l’entrée, vous signez l’état des lieux et versez le dépôt d’1 mois. Priorité au premier contrat finalisé.',
     contactLine: 'Pour toute question, répondez à cet e-mail ou écrivez à',
     signOff: 'À très bientôt,',
     teamName: 'L’équipe Modo Stays',
@@ -227,7 +227,7 @@ const EMAIL_COPY: Record<AppLanguage, EmailCopyStrings> = {
       'Videochiamata facoltativa con il nostro team per qualsiasi domanda',
     ],
     phase3Note:
-      'Contratto e Priorità: dopo l’approvazione firmi il contratto e versi il primo mese + deposito di 1 mensilità prima dell’ingresso. La priorità va a chi completa per primo il contratto.',
+      'Contratto e Priorità: dopo l’approvazione ti inviamo il contratto da firmare e restituire; lo controfirmiamo e te lo rimandiamo, poi paghi il primo mese. Il giorno 1 firmi lo stato di fatto della casa e versi il deposito di 1 mensilità. Priorità a chi completa per primo.',
     contactLine: 'Per qualsiasi richiesta puoi rispondere a questa email o scriverci a',
     signOff: 'A presto,',
     teamName: 'Il team Modo Stays',
@@ -292,7 +292,7 @@ export function generaEmailConferma(params: {
           <tr>
             <td style="padding:28px 32px;border-bottom:1px solid #E6E2DA;">
               <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#1C1A17;">
-                Modo Stays
+                Modo Stays <span style="font-size:12px;font-weight:500;color:#666158;font-family:monospace;letter-spacing:0.06em;">· SINCE 2027</span>
               </div>
               <div style="font-size:12px;color:#666158;margin-top:4px;">
                 ${escapeHtml(headerSubtitle)} · Ref. ${escapeHtml(booking.id)}
@@ -809,7 +809,7 @@ export function generaEmailAccessoMember(params: {
         <table role="presentation" width="580" cellspacing="0" cellpadding="0" style="max-width:580px;width:100%;background-color:#FFFFFF;border:1px solid #E6E2DA;">
           <tr>
             <td style="padding:24px 28px;border-bottom:1px solid #E6E2DA;">
-              <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#1C1A17;">Modo Stays</div>
+              <div style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#1C1A17;">Modo Stays <span style="font-size:12px;font-weight:500;color:#666158;font-family:monospace;letter-spacing:0.06em;">· SINCE 2027</span></div>
               <div style="font-size:12px;color:#666158;margin-top:4px;">${escapeHtml(IMPOSTAZIONI_EMAIL.visionFooter)}</div>
             </td>
           </tr>
